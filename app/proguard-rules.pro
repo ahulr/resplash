@@ -30,11 +30,8 @@
 # Retain annotations so R8 can wire them through the Retrofit chain
 -keepattributes *Annotation*
 
-# Gson
--keepattributes Signature
--keepattributes *Annotation*
--dontwarn sun.misc.**
-# Keep the model classes used with Gson reflection (Serializable models passed between activities)
+# kotlinx.serialization (compile-time generated serializers — no reflection rules needed).
+# Keep the model classes that are also passed between activities as Serializable extras.
 -keep class com.codemybrainsout.imageviewer.model.** { *; }
 
 # OkHttp / Okio
@@ -42,8 +39,8 @@
 -dontwarn okio.**
 -dontwarn javax.annotation.**
 
-# RxJava
--dontwarn io.reactivex.**
+# Kotlin coroutines
+-dontwarn kotlinx.coroutines.**
 
 # Dagger 2 (mostly handled by its own consumer rules)
 -keep class dagger.** { *; }
