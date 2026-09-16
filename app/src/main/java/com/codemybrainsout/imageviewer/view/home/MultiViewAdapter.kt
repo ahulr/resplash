@@ -7,6 +7,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.TextView
 
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 
@@ -23,29 +25,16 @@ import com.codemybrainsout.imageviewer.model.Collection
 import com.codemybrainsout.imageviewer.model.Footer
 import com.codemybrainsout.imageviewer.model.Photo
 
-import java.util.ArrayList
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 
-/**
- * Created by ahulr on 10-06-2017.
- */
-class MultiViewAdapter(private val context: Context) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
-
-    private val VIEW_TYPE_PHOTO = 100
-    private val VIEW_TYPE_COLLECTION = 101
-    private val VIEW_TYPE_FOOTER = 102
-
-    var itemList: MutableList<BaseModel> = ArrayList()
+class MultiViewAdapter @Inject constructor(
+    @ApplicationContext private val context: Context
+) : ListAdapter<BaseModel, RecyclerView.ViewHolder>(BaseModelDiffCallback()) {
 
     var recyclerViewItemClickListener: RecyclerViewItemClickListener? = null
 
     var footerItemClickListener: FooterItemClickListener? = null
-
-    override fun getItemViewType(position: Int): Int = when (itemList[position]) {
-        is Photo -> VIEW_TYPE_PHOTO
-        is Collection -> VIEW_TYPE_COLLECTION
-        is Footer -> VIEW_TYPE_FOOTER
-        else -> VIEW_TYPE_PHOTO
-    }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
         val inflater = LayoutInflater.from(parent.context)
@@ -66,17 +55,16 @@ class MultiViewAdapter(private val context: Context) : RecyclerView.Adapter<Recy
     }
 
     override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
-        when (holder.itemViewType) {
-            VIEW_TYPE_PHOTO -> setPhoto(holder as PhotoViewHolder, position)
-
-            VIEW_TYPE_COLLECTION -> setCollection(holder as CollectionViewHolder, position)
-
-            VIEW_TYPE_FOOTER -> setFooter(holder as FooterViewHolder, position)
+        when (holder) {
+            is PhotoViewHolder -> setPhoto(holder, position)
+            is CollectionViewHolder -> setCollection(holder, position)
+            is FooterViewHolder -> setFooter(holder, position)
+            else -> setPhoto(holder as PhotoViewHolder, position)
         }
     }
 
     private fun setFooter(holder: FooterViewHolder, position: Int) {
-        val footer = itemList[position] as Footer
+        val footer = getItem(position) as Footer
         if (footer.type == Footer.Type.Collection) {
             holder.itemFooterTV.text = context.getString(R.string.browse_all_collections)
         } else {
@@ -85,7 +73,7 @@ class MultiViewAdapter(private val context: Context) : RecyclerView.Adapter<Recy
     }
 
     private fun setCollection(holder: CollectionViewHolder, position: Int) {
-        val collection = itemList[position] as Collection
+        val collection = getItem(position) as Collection
         if (collection.coverPhoto != null && !collection.coverPhoto.color.isNullOrEmpty()) {
             holder.itemCollectionMinimalIV.setBackgroundColor(Color.parseColor(collection.coverPhoto.color))
         } else {
@@ -100,47 +88,18 @@ class MultiViewAdapter(private val context: Context) : RecyclerView.Adapter<Recy
     }
 
     private fun setPhoto(holder: PhotoViewHolder, position: Int) {
-        val photo = itemList[position] as Photo
+        val photo = getItem(position) as Photo
         holder.itemPhotoMinimalIV.setBackgroundColor(photo.color?.let { Color.parseColor(it) } ?: Color.GRAY)
         Glide.with(context)
             .load(photo.urls?.small)
             .into(holder.itemPhotoMinimalIV)
     }
 
-    override fun getItemCount(): Int = itemList.size
-
-    fun setFooter(type: Footer.Type) {
-        val footer = Footer(type)
-        itemList.add(footer)
-        notifyItemInserted(itemList.size - 1)
-    }
-
-    fun addItem(baseModel: BaseModel) {
-        if (!itemList.contains(baseModel)) {
-            itemList.add(baseModel)
-            notifyItemInserted(itemList.size - 1)
-        } else {
-            itemList[itemList.indexOf(baseModel)] = baseModel
-            notifyItemChanged(itemList.indexOf(baseModel))
-        }
-    }
-
-    fun setPhotos(list: List<Photo>) {
-        itemList.clear()
-        notifyDataSetChanged()
-        addPhotos(list)
-    }
-
-    fun addPhotos(list: List<Photo>) {
-        for (item in list) {
-            addItem(item)
-        }
-    }
-
-    fun addCollections(list: List<Collection>) {
-        for (item in list) {
-            addItem(item)
-        }
+    override fun getItemViewType(position: Int): Int = when (val item = getItem(position)) {
+        is Photo -> VIEW_TYPE_PHOTO
+        is Collection -> VIEW_TYPE_COLLECTION
+        is Footer -> VIEW_TYPE_FOOTER
+        else -> throw IllegalArgumentException("Unknown item type: ${item::class.java.simpleName}")
     }
 
     inner class PhotoViewHolder(binding: ItemPhotoMinimalBinding) : RecyclerView.ViewHolder(binding.root), View.OnClickListener {
@@ -152,7 +111,7 @@ class MultiViewAdapter(private val context: Context) : RecyclerView.Adapter<Recy
         }
 
         override fun onClick(view: View) {
-            recyclerViewItemClickListener?.onItemClick(itemList[bindingAdapterPosition] as Photo)
+            recyclerViewItemClickListener?.onItemClick(getItem(bindingAdapterPosition) as Photo)
         }
     }
 
@@ -165,7 +124,7 @@ class MultiViewAdapter(private val context: Context) : RecyclerView.Adapter<Recy
         }
 
         override fun onClick(view: View) {
-            recyclerViewItemClickListener?.onItemClick(itemList[bindingAdapterPosition] as Collection)
+            recyclerViewItemClickListener?.onItemClick(getItem(bindingAdapterPosition) as Collection)
         }
     }
 
@@ -178,7 +137,25 @@ class MultiViewAdapter(private val context: Context) : RecyclerView.Adapter<Recy
         }
 
         override fun onClick(view: View) {
-            footerItemClickListener?.onFooterClick(itemList[bindingAdapterPosition] as Footer)
+            footerItemClickListener?.onFooterClick(getItem(bindingAdapterPosition) as Footer)
         }
     }
+
+    private companion object {
+        const val VIEW_TYPE_PHOTO = 100
+        const val VIEW_TYPE_COLLECTION = 101
+        const val VIEW_TYPE_FOOTER = 102
+    }
+}
+
+private class BaseModelDiffCallback : DiffUtil.ItemCallback<BaseModel>() {
+
+    override fun areItemsTheSame(oldItem: BaseModel, newItem: BaseModel): Boolean = when {
+        oldItem is Photo && newItem is Photo -> oldItem.id == newItem.id
+        oldItem is Collection && newItem is Collection -> oldItem.id == newItem.id
+        oldItem is Footer && newItem is Footer -> oldItem.type == newItem.type
+        else -> false
+    }
+
+    override fun areContentsTheSame(oldItem: BaseModel, newItem: BaseModel): Boolean = oldItem == newItem
 }

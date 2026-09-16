@@ -10,8 +10,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 
 import com.codemybrainsout.imageviewer.R
-import com.codemybrainsout.imageviewer.app.ResplashApplication
-import com.codemybrainsout.imageviewer.dagger.component.AppComponent
 import com.google.android.material.snackbar.Snackbar
 
 import io.github.inflationx.viewpump.ViewPumpContextWrapper
@@ -63,9 +61,6 @@ abstract class BaseActivity : AppCompatActivity() {
     fun removeProgressLayout(parent: ViewGroup) {
         parent.findViewById<View?>(R.id.view_progress)?.let { parent.removeView(it) }
     }
-
-    val appComponent: AppComponent
-        get() = (application as ResplashApplication).component
 
     abstract fun setToolbar()
 }

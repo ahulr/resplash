@@ -2,7 +2,14 @@ package com.codemybrainsout.imageviewer.view.home
 
 import android.os.Bundle
 
+import androidx.activity.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
+
+import dagger.hilt.android.AndroidEntryPoint
+import kotlinx.coroutines.launch
 
 import com.codemybrainsout.imageviewer.databinding.ActivityHomeBinding
 import com.codemybrainsout.imageviewer.listener.FooterItemClickListener
@@ -18,32 +25,25 @@ import com.codemybrainsout.imageviewer.view.detail.DetailActivity
 import com.codemybrainsout.imageviewer.view.photo.PhotoActivity
 import com.codemybrainsout.imageviewer.view.search.SearchActivity
 import com.codemybrainsout.imageviewer.view.single.SingleCollectionActivity
+import com.codemybrainsout.imageviewer.viewmodel.HomeEvent
+import com.codemybrainsout.imageviewer.viewmodel.HomeViewModel
 
 import javax.inject.Inject
 
-class HomeActivity : BaseActivity(), HomeContract.View, RecyclerViewItemClickListener, FooterItemClickListener {
+@AndroidEntryPoint
+class HomeActivity : BaseActivity(), RecyclerViewItemClickListener, FooterItemClickListener {
 
     private lateinit var binding: ActivityHomeBinding
 
     @Inject
     lateinit var multiViewAdapter: MultiViewAdapter
 
-    @Inject
-    lateinit var homePresenter: HomePresenter
-
-    private val limit = 6
-    private val orderBy = "latest"
+    private val homeViewModel: HomeViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityHomeBinding.inflate(layoutInflater)
         setContentView(binding.root)
-
-        val homeComponent = DaggerHomeComponent.builder()
-            .appComponent(appComponent)
-            .homeModule(HomeModule(this))
-            .build()
-        homeComponent.inject(this)
 
         multiViewAdapter.recyclerViewItemClickListener = this
         multiViewAdapter.footerItemClickListener = this
@@ -53,63 +53,68 @@ class HomeActivity : BaseActivity(), HomeContract.View, RecyclerViewItemClickLis
 
         binding.activityHomeSearchCV.setOnClickListener { openSearch() }
 
-        homePresenter.loadPhotos(limit, orderBy)
+        homeViewModel.loadPhotos()
+        observeViewModel()
     }
 
-    override fun showLoading() {
+    private fun observeViewModel() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    homeViewModel.loading.collect { loading ->
+                        if (loading) showLoading() else hideLoading()
+                    }
+                }
+                launch {
+                    homeViewModel.items.collect { items ->
+                        multiViewAdapter.submitList(items)
+                    }
+                }
+                launch {
+                    homeViewModel.error.collect { error ->
+                        showErrorSnackbar(binding.parent, error)
+                    }
+                }
+                launch {
+                    homeViewModel.events.collect { event ->
+                        when (event) {
+                            is HomeEvent.OpenPhoto ->
+                                startActivity(DetailActivity.getDetailActivityIntent(this@HomeActivity, event.photo))
+
+                            is HomeEvent.OpenCollection ->
+                                startActivity(SingleCollectionActivity.getSingleCollectionIntent(this@HomeActivity, event.collection))
+
+                            HomeEvent.OpenAllPhotos ->
+                                startActivity(PhotoActivity.getPhotoActivityIntent(this@HomeActivity))
+
+                            HomeEvent.OpenAllCollections ->
+                                startActivity(CollectionActivity.getCollectionActivityIntent(this@HomeActivity))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showLoading() {
         addProgressLayout(this, binding.parent)
     }
 
-    override fun hideLoading() {
+    private fun hideLoading() {
         removeProgressLayout(binding.parent)
-    }
-
-    override fun setPhotos(list: List<Photo>) {
-        homePresenter.loadCollections(limit)
-        multiViewAdapter.addPhotos(list)
-        multiViewAdapter.setFooter(Footer.Type.Photo)
-    }
-
-    override fun setCollections(list: List<Collection>) {
-        multiViewAdapter.addCollections(list)
-        multiViewAdapter.setFooter(Footer.Type.Collection)
-    }
-
-    override fun openAllCollections() {
-        val intent = CollectionActivity.getCollectionActivityIntent(this)
-        startActivity(intent)
-    }
-
-    override fun openAllPhotos() {
-        val intent = PhotoActivity.getPhotoActivityIntent(this)
-        startActivity(intent)
-    }
-
-    override fun showError(s: String) {
-        showErrorSnackbar(binding.parent, s)
-    }
-
-    override fun showPhoto(photo: Photo) {
-        val intent = DetailActivity.getDetailActivityIntent(this, photo)
-        startActivity(intent)
-    }
-
-    override fun showCollection(collection: Collection) {
-        val intent = SingleCollectionActivity.getSingleCollectionIntent(this, collection)
-        startActivity(intent)
     }
 
     override fun onFooterClick(footer: Footer) {
         when (footer.type) {
-            Footer.Type.Collection -> homePresenter.viewAllCollections()
-            else -> homePresenter.viewAllPhotos()
+            Footer.Type.Collection -> homeViewModel.viewAllCollections()
+            else -> homeViewModel.viewAllPhotos()
         }
     }
 
     override fun onItemClick(baseModel: BaseModel) {
         when (baseModel) {
-            is Photo -> homePresenter.openPhoto(baseModel)
-            is Collection -> homePresenter.openCollection(baseModel)
+            is Photo -> homeViewModel.openPhoto(baseModel)
+            is Collection -> homeViewModel.openCollection(baseModel)
         }
     }
 

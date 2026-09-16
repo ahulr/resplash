@@ -9,37 +9,38 @@ import android.os.Bundle
 import android.view.MenuItem
 import android.view.View
 
-import androidx.core.content.IntentCompat
+import androidx.activity.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+
+import kotlinx.coroutines.launch
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 
 import com.bumptech.glide.Glide
+import dagger.hilt.android.AndroidEntryPoint
+
 import com.codemybrainsout.imageviewer.R
-import com.codemybrainsout.imageviewer.api.PhotoService
 import com.codemybrainsout.imageviewer.custom.ExifDialog
 import com.codemybrainsout.imageviewer.databinding.ActivityDetailBinding
 import com.codemybrainsout.imageviewer.model.Exif
 import com.codemybrainsout.imageviewer.model.Photo
-import com.codemybrainsout.imageviewer.model.User
 import com.codemybrainsout.imageviewer.service.FileDownloadService
 import com.codemybrainsout.imageviewer.utility.Extra
 import com.codemybrainsout.imageviewer.view.base.BaseActivity
 import com.codemybrainsout.imageviewer.view.user.UserActivity
+import com.codemybrainsout.imageviewer.viewmodel.DetailEvent
+import com.codemybrainsout.imageviewer.viewmodel.DetailViewModel
 
 import pub.devrel.easypermissions.AppSettingsDialog
 import pub.devrel.easypermissions.EasyPermissions
 
-import javax.inject.Inject
-
-class DetailActivity : BaseActivity(), DetailContract.View, EasyPermissions.PermissionCallbacks {
+@AndroidEntryPoint
+class DetailActivity : BaseActivity(), EasyPermissions.PermissionCallbacks {
 
     private lateinit var binding: ActivityDetailBinding
 
-    private var photo: Photo? = null
-
-    @Inject
-    lateinit var photoService: PhotoService
-
-    lateinit var mPresenter: DetailPresenter
+    private val detailViewModel: DetailViewModel by viewModels()
 
     private val PERMISSIONS = 100
     private val per = arrayOf(
@@ -57,30 +58,48 @@ class DetailActivity : BaseActivity(), DetailContract.View, EasyPermissions.Perm
         binding.activityDetailDownload.setOnClickListener { downloadImage() }
         binding.activityDetailInfoLL.setOnClickListener { openInfo() }
 
-        val detailComponent = DaggerDetailComponent.builder()
-            .appComponent(appComponent)
-            .detailModule(DetailModule(this))
-            .build()
-        detailComponent.inject(this)
+        observeViewModel()
+    }
 
-        if (intent.hasExtra(EXTRA_PHOTO)) {
-            photo = IntentCompat.getSerializableExtra(intent, EXTRA_PHOTO, Photo::class.java)
-            val currentPhoto = photo ?: return
-            mPresenter = DetailPresenter(photoService, this, currentPhoto)
-            mPresenter.loadPhoto()
+    private fun observeViewModel() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    detailViewModel.loading.collect { loading ->
+                        if (loading) showLoading() else hideLoading()
+                    }
+                }
+                launch {
+                    detailViewModel.photo.collect { photo ->
+                        photo?.let { showPhoto(it) }
+                    }
+                }
+                launch {
+                    detailViewModel.error.collect { error ->
+                        showErrorSnackbar(binding.parent, error)
+                    }
+                }
+                launch {
+                    detailViewModel.events.collect { event ->
+                        when (event) {
+                            is DetailEvent.OpenUser ->
+                                startActivity(UserActivity.getUserActivityIntent(this@DetailActivity, event.user))
+                        }
+                    }
+                }
+            }
         }
     }
 
-    override fun showLoading() {
+    private fun showLoading() {
         addProgressLayout(this, binding.parent)
     }
 
-    override fun hideLoading() {
+    private fun hideLoading() {
         removeProgressLayout(binding.parent)
     }
 
-    override fun showPhoto(photo: Photo) {
-        this.photo = photo
+    private fun showPhoto(photo: Photo) {
         val user = photo.user
 
         val profileImage = user?.profileImage?.medium
@@ -92,7 +111,7 @@ class DetailActivity : BaseActivity(), DetailContract.View, EasyPermissions.Perm
 
         binding.activityDetailUserTV.text = user?.name.orEmpty()
         binding.activityDetailUserLL.setOnClickListener {
-            user?.let { mPresenter.openUserDetails(it) }
+            user?.let { detailViewModel.openUserDetails(it) }
         }
 
         val regularUrl = photo.urls?.regular
@@ -107,12 +126,11 @@ class DetailActivity : BaseActivity(), DetailContract.View, EasyPermissions.Perm
     }
 
     fun setAsWallpaper() {
-        val currentPhoto = photo ?: return
-        val fullUrl = currentPhoto.urls?.full
+        val fullUrl = detailViewModel.photo.value?.urls?.full
         if (EasyPermissions.hasPermissions(this, *per)) {
             if (!fullUrl.isNullOrEmpty()) {
                 binding.activityDetailSetWallpaperIV.performClick()
-                mPresenter.setAsWallpaper(this, fullUrl)
+                detailViewModel.setAsWallpaper(fullUrl)
             }
         } else {
             request()
@@ -120,11 +138,10 @@ class DetailActivity : BaseActivity(), DetailContract.View, EasyPermissions.Perm
     }
 
     fun downloadImage() {
-        val currentPhoto = photo ?: return
-        val fullUrl = currentPhoto.urls?.full
+        val fullUrl = detailViewModel.photo.value?.urls?.full
         if (EasyPermissions.hasPermissions(this, *per)) {
             if (!fullUrl.isNullOrEmpty()) {
-                mPresenter.downloadPhoto(this, fullUrl)
+                detailViewModel.downloadPhoto(fullUrl)
             }
         } else {
             request()
@@ -132,23 +149,18 @@ class DetailActivity : BaseActivity(), DetailContract.View, EasyPermissions.Perm
     }
 
     fun openInfo() {
-        val currentPhoto = photo ?: return
+        val currentPhoto = detailViewModel.photo.value ?: return
         val exif = currentPhoto.exif
         if (exif != null) {
             currentPhoto.downloads?.let { exif.downloads = it }
             currentPhoto.likes?.let { exif.likes = it }
-            mPresenter.showExif(exif)
+            showExif(exif)
         }
     }
 
-    override fun showExif(exif: Exif) {
+    private fun showExif(exif: Exif) {
         //show exif view
         ExifDialog(this, exif).show()
-    }
-
-    override fun showUserDetails(user: User) {
-        val intent = UserActivity.getUserActivityIntent(this, user)
-        startActivity(intent)
     }
 
     private val downloadReceiver = object : BroadcastReceiver() {
@@ -180,10 +192,6 @@ class DetailActivity : BaseActivity(), DetailContract.View, EasyPermissions.Perm
     override fun onPause() {
         LocalBroadcastManager.getInstance(this).unregisterReceiver(downloadReceiver)
         super.onPause()
-    }
-
-    override fun showError(s: String) {
-        showErrorSnackbar(binding.parent, s)
     }
 
     override fun setToolbar() {
@@ -227,11 +235,9 @@ class DetailActivity : BaseActivity(), DetailContract.View, EasyPermissions.Perm
     }
 
     companion object {
-        private const val EXTRA_PHOTO = "photo_extra"
-
         fun getDetailActivityIntent(context: Context, photo: Photo): Intent {
             val intent = Intent(context, DetailActivity::class.java)
-            intent.putExtra(EXTRA_PHOTO, photo)
+            intent.putExtra(DetailViewModel.EXTRA_PHOTO, photo)
             return intent
         }
     }

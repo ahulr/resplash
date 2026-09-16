@@ -6,7 +6,7 @@
 
         <variable
             name="viewModel"
-            type="com.codemybrainsout.imageviewer.viewmodel.CollectionViewModel" />
+            type="com.codemybrainsout.imageviewer.item.CollectionItemViewModel" />
     </data>
 
     <androidx.cardview.widget.CardView xmlns:card_view="http://schemas.android.com/apk/res-auto"

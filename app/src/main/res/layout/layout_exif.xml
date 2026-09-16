@@ -6,7 +6,7 @@
 
         <variable
             name="exif"
-            type="com.codemybrainsout.imageviewer.viewmodel.ExifViewModel" />
+            type="com.codemybrainsout.imageviewer.item.ExifItemViewModel" />
     </data>
 
     <LinearLayout

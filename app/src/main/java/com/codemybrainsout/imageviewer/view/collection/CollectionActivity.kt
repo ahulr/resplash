@@ -5,9 +5,17 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
 
+import androidx.activity.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+
+import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+
+import dagger.hilt.android.AndroidEntryPoint
 
 import com.codemybrainsout.imageviewer.R
 import com.codemybrainsout.imageviewer.databinding.ActivityCollectionBinding
@@ -19,20 +27,21 @@ import com.codemybrainsout.imageviewer.model.User
 import com.codemybrainsout.imageviewer.view.base.BaseActivity
 import com.codemybrainsout.imageviewer.view.single.SingleCollectionActivity
 import com.codemybrainsout.imageviewer.view.user.UserActivity
+import com.codemybrainsout.imageviewer.viewmodel.CollectionListEvent
+import com.codemybrainsout.imageviewer.viewmodel.CollectionListViewModel
 
 import javax.inject.Inject
 
-class CollectionActivity : BaseActivity(), CollectionContract.View, RecyclerViewItemClickListener, SwipeRefreshLayout.OnRefreshListener {
+@AndroidEntryPoint
+class CollectionActivity : BaseActivity(), RecyclerViewItemClickListener, SwipeRefreshLayout.OnRefreshListener {
 
     private lateinit var binding: ActivityCollectionBinding
 
     @Inject
     lateinit var collectionAdapter: CollectionAdapter
 
-    @Inject
-    lateinit var collectionPresenter: CollectionPresenter
+    private val collectionListViewModel: CollectionListViewModel by viewModels()
 
-    private var page = 1
     private val limit = 20
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -41,11 +50,6 @@ class CollectionActivity : BaseActivity(), CollectionContract.View, RecyclerView
         setContentView(binding.root)
         setToolbar()
 
-        val collectionComponent = DaggerCollectionComponent.builder()
-            .appComponent(appComponent)
-            .collectionModule(CollectionModule(this)).build()
-        collectionComponent.inject(this)
-
         collectionAdapter.recyclerViewItemClickListener = this
         val linearLayoutManager = LinearLayoutManager(this)
         binding.activityCollectionRV.layoutManager = linearLayoutManager
@@ -53,43 +57,67 @@ class CollectionActivity : BaseActivity(), CollectionContract.View, RecyclerView
         binding.activityCollectionSwipeRefreshLayout.setOnRefreshListener(this)
         binding.activityCollectionRV.addOnScrollListener(object : EndlessRecyclerViewScrollListener(linearLayoutManager) {
             override fun onLoadMore(page: Int, totalItemsCount: Int, view: RecyclerView) {
-                collectionPresenter.loadMoreCollections(page, limit)
+                collectionListViewModel.loadMoreCollections(limit)
             }
         })
 
-        collectionPresenter.loadCollections(page, limit)
+        collectionListViewModel.loadCollections(limit)
+        observeViewModel()
     }
 
-    override fun showLoading() {
+    private fun observeViewModel() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    collectionListViewModel.loading.collect { loading ->
+                        if (loading) showLoading() else hideLoading()
+                    }
+                }
+                launch {
+                    collectionListViewModel.collections.collect { collections ->
+                        collectionAdapter.submitList(collections)
+                    }
+                }
+                launch {
+                    collectionListViewModel.error.collect { error ->
+                        showErrorSnackbar(binding.parent, error)
+                    }
+                }
+                launch {
+                    collectionListViewModel.events.collect { event ->
+                        when (event) {
+                            is CollectionListEvent.OpenCollection ->
+                                startActivity(SingleCollectionActivity.getSingleCollectionIntent(this@CollectionActivity, event.collection))
+
+                            is CollectionListEvent.OpenUser ->
+                                startActivity(UserActivity.getUserActivityIntent(this@CollectionActivity, event.user))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showLoading() {
         binding.activityCollectionSwipeRefreshLayout.isRefreshing = true
     }
 
-    override fun hideLoading() {
+    private fun hideLoading() {
         if (binding.activityCollectionSwipeRefreshLayout.isRefreshing) {
             binding.activityCollectionSwipeRefreshLayout.isRefreshing = false
         }
     }
 
-    override fun showUser(user: User) {
-        val intent = UserActivity.getUserActivityIntent(this, user)
-        startActivity(intent)
+    override fun onRefresh() {
+        collectionListViewModel.loadCollections(limit)
     }
 
-    override fun showCollection(collection: Collection) {
-        val intent = SingleCollectionActivity.getSingleCollectionIntent(this, collection)
-        startActivity(intent)
+    override fun onItemClick(baseModel: BaseModel) {
+        collectionListViewModel.openCollection(baseModel as Collection)
     }
 
-    override fun refreshCollections(list: List<Collection>) {
-        collectionAdapter.setCollections(list)
-    }
-
-    override fun addCollections(list: List<Collection>) {
-        collectionAdapter.addCollections(list)
-    }
-
-    override fun showError(s: String) {
-        showErrorSnackbar(binding.parent, s)
+    override fun onUserClick(user: User) {
+        collectionListViewModel.openUser(user)
     }
 
     override fun setToolbar() {
@@ -109,19 +137,6 @@ class CollectionActivity : BaseActivity(), CollectionContract.View, RecyclerView
             return true
         }
         return super.onOptionsItemSelected(item)
-    }
-
-    override fun onItemClick(baseModel: BaseModel) {
-        collectionPresenter.openCollection(baseModel as Collection)
-    }
-
-    override fun onUserClick(user: User) {
-        collectionPresenter.openUser(user)
-    }
-
-    override fun onRefresh() {
-        page = 1
-        collectionPresenter.loadCollections(page, limit)
     }
 
     companion object {

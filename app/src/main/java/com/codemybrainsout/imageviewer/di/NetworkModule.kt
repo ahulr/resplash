@@ -1,38 +1,38 @@
-package com.codemybrainsout.imageviewer.dagger.module
+package com.codemybrainsout.imageviewer.di
 
 import android.content.Context
 
 import com.codemybrainsout.imageviewer.BuildConfig
-import com.codemybrainsout.imageviewer.dagger.scope.ApplicationScope
 import com.codemybrainsout.imageviewer.utility.NetworkUtils
-
-import java.io.File
-import java.util.concurrent.TimeUnit
 
 import dagger.Module
 import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
 import okhttp3.Cache
 import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
+import java.io.File
+import java.util.concurrent.TimeUnit
+import javax.inject.Singleton
 
-/**
- * Created by ahulr on 09-06-2017.
- */
-@Module(includes = [ContextModule::class])
-class NetworkModule {
+@Module
+@InstallIn(SingletonComponent::class)
+object NetworkModule {
 
-    @ApplicationScope
     @Provides
-    fun file(context: Context): File = File(context.cacheDir, "cache")
+    @Singleton
+    fun file(@ApplicationContext context: Context): File = File(context.cacheDir, "cache")
 
-    @ApplicationScope
     @Provides
+    @Singleton
     fun cache(file: File): Cache = Cache(file, 10 * 1024 * 1024)
 
-    @ApplicationScope
     @Provides
-    fun interceptor(context: Context): Interceptor = Interceptor { chain ->
+    @Singleton
+    fun interceptor(@ApplicationContext context: Context): Interceptor = Interceptor { chain ->
         val original = chain.request()
 
         val builder = if (NetworkUtils.hasNetwork(context)) {
@@ -58,13 +58,13 @@ class NetworkModule {
         chain.proceed(builder.build())
     }
 
-    @ApplicationScope
     @Provides
+    @Singleton
     fun httpLoggingInterceptor(): HttpLoggingInterceptor =
         HttpLoggingInterceptor().setLevel(HttpLoggingInterceptor.Level.BODY)
 
-    @ApplicationScope
     @Provides
+    @Singleton
     fun okHttpClient(
         interceptor: Interceptor,
         httpLoggingInterceptor: HttpLoggingInterceptor,

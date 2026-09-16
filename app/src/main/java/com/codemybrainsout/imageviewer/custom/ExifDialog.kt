@@ -9,8 +9,8 @@ import androidx.databinding.DataBindingUtil
 
 import com.codemybrainsout.imageviewer.R
 import com.codemybrainsout.imageviewer.databinding.LayoutExifBinding
+import com.codemybrainsout.imageviewer.item.ExifItemViewModel
 import com.codemybrainsout.imageviewer.model.Exif
-import com.codemybrainsout.imageviewer.viewmodel.ExifViewModel
 
 /**
  * Created by ahulr on 11-06-2017.
@@ -32,7 +32,7 @@ class ExifDialog(context: Context, private val exif: Exif) : AppCompatDialog(con
             false
         )
         setContentView(exifBinding.root)
-        exifBinding.exif = ExifViewModel(exif)
+        exifBinding.exif = ExifItemViewModel(exif)
 
         exifBinding.layoutExifLL.setOnClickListener { dismiss() }
     }

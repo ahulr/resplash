@@ -5,12 +5,19 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
 
+import androidx.activity.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+
+import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 
+import dagger.hilt.android.AndroidEntryPoint
+
 import com.codemybrainsout.imageviewer.R
-import com.codemybrainsout.imageviewer.api.PhotoService
 import com.codemybrainsout.imageviewer.databinding.ActivityPhotoBinding
 import com.codemybrainsout.imageviewer.listener.EndlessRecyclerViewScrollListener
 import com.codemybrainsout.imageviewer.listener.RecyclerViewItemClickListener
@@ -20,37 +27,29 @@ import com.codemybrainsout.imageviewer.model.User
 import com.codemybrainsout.imageviewer.view.base.BaseActivity
 import com.codemybrainsout.imageviewer.view.detail.DetailActivity
 import com.codemybrainsout.imageviewer.view.user.UserActivity
+import com.codemybrainsout.imageviewer.viewmodel.PhotoListEvent
+import com.codemybrainsout.imageviewer.viewmodel.PhotoListViewModel
 
 import javax.inject.Inject
 
-class PhotoActivity : BaseActivity(), PhotoContract.View, RecyclerViewItemClickListener, SwipeRefreshLayout.OnRefreshListener {
+@AndroidEntryPoint
+class PhotoActivity : BaseActivity(), RecyclerViewItemClickListener, SwipeRefreshLayout.OnRefreshListener {
 
     private lateinit var binding: ActivityPhotoBinding
 
     @Inject
     lateinit var photoAdapter: PhotoAdapter
 
-    @Inject
-    lateinit var photoService: PhotoService
+    private val photoListViewModel: PhotoListViewModel by viewModels()
 
-    @Inject
-    lateinit var photoPresenter: PhotoPresenter
-
-    private var page = 1
     private val limit = 20
-    private val orderBy = "latest"
+    private val orderBy = PhotoListViewModel.ORDER_BY
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityPhotoBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setToolbar()
-
-        val photoComponent = DaggerPhotoComponent.builder()
-            .appComponent(appComponent)
-            .photoModule(PhotoModule(this))
-            .build()
-        photoComponent.inject(this)
 
         binding.activityPhotoSwipeRefreshLayout.setOnRefreshListener(this)
         photoAdapter.recyclerViewItemClickListener = this
@@ -59,43 +58,67 @@ class PhotoActivity : BaseActivity(), PhotoContract.View, RecyclerViewItemClickL
         binding.activityPhotoRV.adapter = photoAdapter
         binding.activityPhotoRV.addOnScrollListener(object : EndlessRecyclerViewScrollListener(linearLayoutManager) {
             override fun onLoadMore(page: Int, totalItemsCount: Int, view: RecyclerView) {
-                photoPresenter.loadMorePhotos(page, limit, orderBy)
+                photoListViewModel.loadMorePhotos(limit, orderBy)
             }
         })
 
-        photoPresenter.loadPhotos(page, limit, orderBy)
+        photoListViewModel.loadPhotos(limit, orderBy)
+        observeViewModel()
     }
 
-    override fun showLoading() {
+    private fun observeViewModel() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    photoListViewModel.loading.collect { loading ->
+                        if (loading) showLoading() else hideLoading()
+                    }
+                }
+                launch {
+                    photoListViewModel.photos.collect { photos ->
+                        photoAdapter.submitList(photos)
+                    }
+                }
+                launch {
+                    photoListViewModel.error.collect { error ->
+                        showErrorSnackbar(binding.parent, error)
+                    }
+                }
+                launch {
+                    photoListViewModel.events.collect { event ->
+                        when (event) {
+                            is PhotoListEvent.OpenPhoto ->
+                                startActivity(DetailActivity.getDetailActivityIntent(this@PhotoActivity, event.photo))
+
+                            is PhotoListEvent.OpenUser ->
+                                startActivity(UserActivity.getUserActivityIntent(this@PhotoActivity, event.user))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun showLoading() {
         binding.activityPhotoSwipeRefreshLayout.isRefreshing = true
     }
 
-    override fun hideLoading() {
+    private fun hideLoading() {
         if (binding.activityPhotoSwipeRefreshLayout.isRefreshing) {
             binding.activityPhotoSwipeRefreshLayout.isRefreshing = false
         }
     }
 
-    override fun showUser(user: User) {
-        val intent = UserActivity.getUserActivityIntent(this, user)
-        startActivity(intent)
+    override fun onRefresh() {
+        photoListViewModel.loadPhotos(limit, orderBy)
     }
 
-    override fun showPhoto(photo: Photo) {
-        val intent = DetailActivity.getDetailActivityIntent(this, photo)
-        startActivity(intent)
+    override fun onItemClick(baseModel: BaseModel) {
+        photoListViewModel.openPhoto(baseModel as Photo)
     }
 
-    override fun refreshPhotos(list: List<Photo>) {
-        photoAdapter.setPhotos(list)
-    }
-
-    override fun addPhotos(list: List<Photo>) {
-        photoAdapter.addPhotos(list)
-    }
-
-    override fun showError(s: String) {
-        showErrorSnackbar(binding.parent, s)
+    override fun onUserClick(user: User) {
+        photoListViewModel.openUser(user)
     }
 
     override fun setToolbar() {
@@ -115,19 +138,6 @@ class PhotoActivity : BaseActivity(), PhotoContract.View, RecyclerViewItemClickL
             return true
         }
         return super.onOptionsItemSelected(item)
-    }
-
-    override fun onItemClick(baseModel: BaseModel) {
-        photoPresenter.openPhoto(baseModel as Photo)
-    }
-
-    override fun onUserClick(user: User) {
-        photoPresenter.openUser(user)
-    }
-
-    override fun onRefresh() {
-        page = 1
-        photoPresenter.loadPhotos(page, limit, orderBy)
     }
 
     companion object {

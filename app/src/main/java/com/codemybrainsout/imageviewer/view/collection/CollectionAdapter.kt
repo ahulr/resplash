@@ -2,28 +2,28 @@ package com.codemybrainsout.imageviewer.view.collection
 
 import android.content.Context
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 
-import androidx.databinding.DataBindingUtil
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import androidx.databinding.DataBindingUtil
 
 import com.codemybrainsout.imageviewer.R
 import com.codemybrainsout.imageviewer.databinding.ItemCollectionBinding
+import com.codemybrainsout.imageviewer.item.CollectionItemViewModel
 import com.codemybrainsout.imageviewer.listener.RecyclerViewItemClickListener
 import com.codemybrainsout.imageviewer.model.Collection
 import com.codemybrainsout.imageviewer.utility.Utils
-import com.codemybrainsout.imageviewer.viewmodel.CollectionViewModel
 
-import java.util.ArrayList
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 
-/**
- * Created by ahulr on 06-06-2017.
- */
-class CollectionAdapter(private val mContext: Context) : RecyclerView.Adapter<CollectionAdapter.BindingHolder>() {
+class CollectionAdapter @Inject constructor(
+    @ApplicationContext private val mContext: Context
+) : ListAdapter<Collection, CollectionAdapter.BindingHolder>(CollectionDiffCallback()) {
 
-    private val collectionList: MutableList<Collection> = ArrayList()
     private var lastAnimatedPosition = -1
     private val ANIMATED_ITEMS_COUNT = 2
 
@@ -43,12 +43,12 @@ class CollectionAdapter(private val mContext: Context) : RecyclerView.Adapter<Co
     override fun onBindViewHolder(holder: BindingHolder, position: Int) {
         runEnterAnimation(holder.itemView, position)
         val collectionBinding = holder.binding
-        val collectionViewModel = CollectionViewModel(mContext, collectionList[position])
+        val collectionViewModel = CollectionItemViewModel(mContext, getItem(position))
         collectionViewModel.recyclerViewItemClickListener = recyclerViewItemClickListener
         collectionBinding.viewModel = collectionViewModel
     }
 
-    private fun runEnterAnimation(view: View, position: Int) {
+    private fun runEnterAnimation(view: android.view.View, position: Int) {
         if (position >= ANIMATED_ITEMS_COUNT - 1) {
             return
         }
@@ -63,29 +63,12 @@ class CollectionAdapter(private val mContext: Context) : RecyclerView.Adapter<Co
         }
     }
 
-    fun addItem(collection: Collection) {
-        if (!collectionList.contains(collection)) {
-            collectionList.add(collection)
-            notifyItemInserted(collectionList.size - 1)
-        } else {
-            collectionList[collectionList.indexOf(collection)] = collection
-            notifyItemChanged(collectionList.indexOf(collection))
-        }
-    }
-
-    fun setCollections(list: List<Collection>) {
-        collectionList.clear()
-        notifyDataSetChanged()
-        addCollections(list)
-    }
-
-    fun addCollections(list: List<Collection>) {
-        for (collection in list) {
-            addItem(collection)
-        }
-    }
-
-    override fun getItemCount(): Int = collectionList.size
-
     class BindingHolder(val binding: ItemCollectionBinding) : RecyclerView.ViewHolder(binding.cardView)
+}
+
+private class CollectionDiffCallback : DiffUtil.ItemCallback<Collection>() {
+
+    override fun areItemsTheSame(oldItem: Collection, newItem: Collection): Boolean = oldItem.id == newItem.id
+
+    override fun areContentsTheSame(oldItem: Collection, newItem: Collection): Boolean = oldItem == newItem
 }

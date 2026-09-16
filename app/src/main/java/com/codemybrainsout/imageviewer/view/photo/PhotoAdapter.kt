@@ -2,28 +2,28 @@ package com.codemybrainsout.imageviewer.view.photo
 
 import android.content.Context
 import android.view.LayoutInflater
-import android.view.View
 import android.view.ViewGroup
 import android.view.animation.DecelerateInterpolator
 
-import androidx.databinding.DataBindingUtil
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
+import androidx.databinding.DataBindingUtil
 
 import com.codemybrainsout.imageviewer.R
 import com.codemybrainsout.imageviewer.databinding.ItemPhotoBinding
+import com.codemybrainsout.imageviewer.item.PhotoItemViewModel
 import com.codemybrainsout.imageviewer.listener.RecyclerViewItemClickListener
 import com.codemybrainsout.imageviewer.model.Photo
 import com.codemybrainsout.imageviewer.utility.Utils
-import com.codemybrainsout.imageviewer.viewmodel.PhotoViewModel
 
-import java.util.ArrayList
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
 
-/**
- * Created by ahulr on 06-06-2017.
- */
-class PhotoAdapter(private val mContext: Context) : RecyclerView.Adapter<PhotoAdapter.BindingHolder>() {
+class PhotoAdapter @Inject constructor(
+    @ApplicationContext private val mContext: Context
+) : ListAdapter<Photo, PhotoAdapter.BindingHolder>(PhotoDiffCallback()) {
 
-    private val photoList: MutableList<Photo> = ArrayList()
     private var lastAnimatedPosition = -1
     private val ANIMATED_ITEMS_COUNT = 3
 
@@ -43,12 +43,12 @@ class PhotoAdapter(private val mContext: Context) : RecyclerView.Adapter<PhotoAd
     override fun onBindViewHolder(holder: BindingHolder, position: Int) {
         runEnterAnimation(holder.itemView, position)
         val photoBinding = holder.binding
-        val photoViewModel = PhotoViewModel(mContext, photoList[position])
+        val photoViewModel = PhotoItemViewModel(mContext, getItem(position))
         photoViewModel.recyclerViewItemClickListener = recyclerViewItemClickListener
         photoBinding.viewModel = photoViewModel
     }
 
-    private fun runEnterAnimation(view: View, position: Int) {
+    private fun runEnterAnimation(view: android.view.View, position: Int) {
         if (position >= ANIMATED_ITEMS_COUNT - 1) {
             return
         }
@@ -63,29 +63,12 @@ class PhotoAdapter(private val mContext: Context) : RecyclerView.Adapter<PhotoAd
         }
     }
 
-    fun setPhotos(list: List<Photo>) {
-        photoList.clear()
-        notifyDataSetChanged()
-        addPhotos(list)
-    }
-
-    fun addPhotos(list: List<Photo>) {
-        for (photo in list) {
-            addItem(photo)
-        }
-    }
-
-    fun addItem(photo: Photo) {
-        if (!photoList.contains(photo)) {
-            photoList.add(photo)
-            notifyItemInserted(photoList.size - 1)
-        } else {
-            photoList[photoList.indexOf(photo)] = photo
-            notifyItemChanged(photoList.indexOf(photo))
-        }
-    }
-
-    override fun getItemCount(): Int = photoList.size
-
     class BindingHolder(val binding: ItemPhotoBinding) : RecyclerView.ViewHolder(binding.cardView)
+}
+
+private class PhotoDiffCallback : DiffUtil.ItemCallback<Photo>() {
+
+    override fun areItemsTheSame(oldItem: Photo, newItem: Photo): Boolean = oldItem.id == newItem.id
+
+    override fun areContentsTheSame(oldItem: Photo, newItem: Photo): Boolean = oldItem == newItem
 }

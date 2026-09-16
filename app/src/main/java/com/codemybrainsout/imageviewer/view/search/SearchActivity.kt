@@ -4,9 +4,17 @@ import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 
+import androidx.activity.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+
+import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+
+import dagger.hilt.android.AndroidEntryPoint
 
 import com.codemybrainsout.imageviewer.R
 import com.codemybrainsout.imageviewer.databinding.ActivitySearchBinding
@@ -19,36 +27,30 @@ import com.codemybrainsout.imageviewer.utility.PrefHelper
 import com.codemybrainsout.imageviewer.view.base.BaseActivity
 import com.codemybrainsout.imageviewer.view.detail.DetailActivity
 import com.codemybrainsout.imageviewer.view.home.MultiViewAdapter
+import com.codemybrainsout.imageviewer.viewmodel.SearchEvent
+import com.codemybrainsout.imageviewer.viewmodel.SearchViewModel
 import com.mancj.materialsearchbar.MaterialSearchBar
 
 import timber.log.Timber
 
 import javax.inject.Inject
 
-class SearchActivity : BaseActivity(), SearchContract.View, MaterialSearchBar.OnSearchActionListener, RecyclerViewItemClickListener, SwipeRefreshLayout.OnRefreshListener {
+@AndroidEntryPoint
+class SearchActivity : BaseActivity(), MaterialSearchBar.OnSearchActionListener, RecyclerViewItemClickListener, SwipeRefreshLayout.OnRefreshListener {
 
     private lateinit var binding: ActivitySearchBinding
 
     @Inject
-    lateinit var searchPresenter: SearchPresenter
-
-    @Inject
     lateinit var multiViewAdapter: MultiViewAdapter
 
-    private var page = 1
+    private val searchViewModel: SearchViewModel by viewModels()
+
     private val limit = 20
-    private var query: String = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySearchBinding.inflate(layoutInflater)
         setContentView(binding.root)
-
-        val searchComponent = DaggerSearchComponent.builder()
-            .appComponent(appComponent)
-            .searchModule(SearchModule(this))
-            .build()
-        searchComponent.inject(this)
 
         binding.activitySearchSwipeRefreshLayout.isEnabled = false
         binding.activitySearchSwipeRefreshLayout.setOnRefreshListener(this)
@@ -57,7 +59,7 @@ class SearchActivity : BaseActivity(), SearchContract.View, MaterialSearchBar.On
         binding.activitySearchRV.adapter = multiViewAdapter
         binding.activitySearchRV.addOnScrollListener(object : EndlessRecyclerViewScrollListener(binding.activitySearchRV.layoutManager as StaggeredGridLayoutManager) {
             override fun onLoadMore(page: Int, totalItemsCount: Int, view: RecyclerView) {
-                searchPresenter.searchMorePhotos(query, page, limit)
+                searchViewModel.searchMorePhotos(limit)
             }
         })
 
@@ -68,6 +70,41 @@ class SearchActivity : BaseActivity(), SearchContract.View, MaterialSearchBar.On
         val lastSearches = loadSearchSuggestionFromDisk()
         binding.activitySearchBar.setLastSuggestions(lastSearches)
         binding.activitySearchBar.performClick()
+
+        observeViewModel()
+    }
+
+    private fun observeViewModel() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    searchViewModel.loading.collect { loading ->
+                        if (loading) showLoading() else hideLoading()
+                    }
+                }
+                launch {
+                    searchViewModel.photos.collect { photos ->
+                        if (photos.isNotEmpty()) {
+                            binding.activitySearchSwipeRefreshLayout.isEnabled = true
+                        }
+                        multiViewAdapter.submitList(photos)
+                    }
+                }
+                launch {
+                    searchViewModel.error.collect { error ->
+                        showErrorSnackbar(binding.parent, error)
+                    }
+                }
+                launch {
+                    searchViewModel.events.collect { event ->
+                        when (event) {
+                            is SearchEvent.OpenPhoto ->
+                                startActivity(DetailActivity.getDetailActivityIntent(this@SearchActivity, event.photo))
+                        }
+                    }
+                }
+            }
+        }
     }
 
     private fun loadSearchSuggestionFromDisk(): List<String> = PrefHelper.loadList(this, SEARCH)
@@ -85,37 +122,14 @@ class SearchActivity : BaseActivity(), SearchContract.View, MaterialSearchBar.On
     override fun setToolbar() {
     }
 
-    override fun showLoading() {
+    private fun showLoading() {
         binding.activitySearchSwipeRefreshLayout.isRefreshing = true
     }
 
-    override fun hideLoading() {
+    private fun hideLoading() {
         if (binding.activitySearchSwipeRefreshLayout.isRefreshing) {
             binding.activitySearchSwipeRefreshLayout.isRefreshing = false
         }
-    }
-
-    override fun showUser(user: User) {
-    }
-
-    override fun showPhoto(photo: Photo) {
-        val intent = DetailActivity.getDetailActivityIntent(this, photo)
-        startActivity(intent)
-    }
-
-    override fun refreshPhotos(list: List<Photo>) {
-        if (list.isNotEmpty()) {
-            binding.activitySearchSwipeRefreshLayout.isEnabled = true
-        }
-        multiViewAdapter.setPhotos(list)
-    }
-
-    override fun addPhotos(list: List<Photo>) {
-        multiViewAdapter.addPhotos(list)
-    }
-
-    override fun showError(s: String) {
-        showErrorSnackbar(binding.parent, s)
     }
 
     override fun onSearchStateChanged(enabled: Boolean) {
@@ -123,8 +137,7 @@ class SearchActivity : BaseActivity(), SearchContract.View, MaterialSearchBar.On
     }
 
     override fun onSearchConfirmed(text: CharSequence) {
-        query = text.toString()
-        searchPresenter.searchPhotos(text.toString(), page, limit)
+        searchViewModel.searchPhotos(text.toString(), limit)
     }
 
     override fun onButtonClicked(buttonCode: Int) {
@@ -134,16 +147,14 @@ class SearchActivity : BaseActivity(), SearchContract.View, MaterialSearchBar.On
     }
 
     override fun onItemClick(baseModel: BaseModel) {
-        searchPresenter.openPhoto(baseModel as Photo)
+        searchViewModel.openPhoto(baseModel as Photo)
     }
 
     override fun onUserClick(user: User) {
-        searchPresenter.openUser(user)
     }
 
     override fun onRefresh() {
-        page = 1
-        searchPresenter.searchPhotos(query, page, limit)
+        searchViewModel.refresh(limit)
     }
 
     companion object {

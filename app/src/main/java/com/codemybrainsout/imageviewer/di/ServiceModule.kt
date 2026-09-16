@@ -1,54 +1,50 @@
-package com.codemybrainsout.imageviewer.dagger.module
+package com.codemybrainsout.imageviewer.di
 
 import com.codemybrainsout.imageviewer.BuildConfig
 import com.codemybrainsout.imageviewer.api.CollectionService
 import com.codemybrainsout.imageviewer.api.PhotoService
 import com.codemybrainsout.imageviewer.api.SearchService
 import com.codemybrainsout.imageviewer.api.UserService
-import com.codemybrainsout.imageviewer.dagger.scope.ApplicationScope
 
 import dagger.Module
 import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
+import javax.inject.Singleton
 
-/**
- * Created by ahulr on 09-06-2017.
- */
-@Module(includes = [NetworkModule::class])
-class ServiceModule {
+@Module
+@InstallIn(SingletonComponent::class)
+object ServiceModule {
 
-    @ApplicationScope
     @Provides
-    fun retrofit(httpClient: OkHttpClient): Retrofit = provideRetrofit(httpClient)
+    @Singleton
+    fun retrofit(httpClient: OkHttpClient): Retrofit = Retrofit.Builder()
+        .baseUrl(BuildConfig.ENDPOINT)
+        .client(httpClient)
+        .addConverterFactory(
+            Json { ignoreUnknownKeys = true }.asConverterFactory("application/json".toMediaType())
+        )
+        .build()
 
-    @ApplicationScope
     @Provides
+    @Singleton
     fun photoService(retrofit: Retrofit): PhotoService = retrofit.create(PhotoService::class.java)
 
-    @ApplicationScope
     @Provides
+    @Singleton
     fun collectionService(retrofit: Retrofit): CollectionService =
         retrofit.create(CollectionService::class.java)
 
-    @ApplicationScope
     @Provides
+    @Singleton
     fun userService(retrofit: Retrofit): UserService = retrofit.create(UserService::class.java)
 
-    @ApplicationScope
     @Provides
+    @Singleton
     fun searchService(retrofit: Retrofit): SearchService = retrofit.create(SearchService::class.java)
-
-    companion object {
-        fun provideRetrofit(httpClient: OkHttpClient): Retrofit = Retrofit.Builder()
-            .baseUrl(BuildConfig.ENDPOINT)
-            .client(httpClient)
-            .addConverterFactory(
-                Json { ignoreUnknownKeys = true }.asConverterFactory("application/json".toMediaType())
-            )
-            .build()
-    }
 }

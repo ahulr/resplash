@@ -5,13 +5,19 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.MenuItem
 
-import androidx.core.content.IntentCompat
+import androidx.activity.viewModels
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+
+import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 
+import dagger.hilt.android.AndroidEntryPoint
+
 import com.codemybrainsout.imageviewer.R
-import com.codemybrainsout.imageviewer.api.CollectionService
 import com.codemybrainsout.imageviewer.databinding.ActivitySingleCollectionBinding
 import com.codemybrainsout.imageviewer.listener.EndlessRecyclerViewScrollListener
 import com.codemybrainsout.imageviewer.listener.RecyclerViewItemClickListener
@@ -23,37 +29,28 @@ import com.codemybrainsout.imageviewer.view.base.BaseActivity
 import com.codemybrainsout.imageviewer.view.detail.DetailActivity
 import com.codemybrainsout.imageviewer.view.photo.PhotoAdapter
 import com.codemybrainsout.imageviewer.view.user.UserActivity
+import com.codemybrainsout.imageviewer.viewmodel.SingleCollectionEvent
+import com.codemybrainsout.imageviewer.viewmodel.SingleCollectionViewModel
 
 import javax.inject.Inject
 
-class SingleCollectionActivity : BaseActivity(), SingleContract.View, RecyclerViewItemClickListener, SwipeRefreshLayout.OnRefreshListener {
+@AndroidEntryPoint
+class SingleCollectionActivity : BaseActivity(), RecyclerViewItemClickListener, SwipeRefreshLayout.OnRefreshListener {
 
     private lateinit var binding: ActivitySingleCollectionBinding
-
-    private var page = 1
-    private val limit = 20
-
-    @Inject
-    lateinit var collectionService: CollectionService
-
-    var collection: Collection? = null
 
     @Inject
     lateinit var photoAdapter: PhotoAdapter
 
-    lateinit var singlePresenter: SinglePresenter
+    private val singleCollectionViewModel: SingleCollectionViewModel by viewModels()
+
+    private val limit = 20
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySingleCollectionBinding.inflate(layoutInflater)
         setContentView(binding.root)
         setToolbar()
-
-        val singleComponent = DaggerSingleComponent.builder()
-            .appComponent(appComponent)
-            .singleModule(SingleModule(this))
-            .build()
-        singleComponent.inject(this)
 
         binding.activitySingleSwipeRefreshLayout.setOnRefreshListener(this)
         photoAdapter.recyclerViewItemClickListener = this
@@ -62,53 +59,69 @@ class SingleCollectionActivity : BaseActivity(), SingleContract.View, RecyclerVi
         binding.activitySingleRV.adapter = photoAdapter
         binding.activitySingleRV.addOnScrollListener(object : EndlessRecyclerViewScrollListener(linearLayoutManager) {
             override fun onLoadMore(page: Int, totalItemsCount: Int, view: RecyclerView) {
-                singlePresenter.loadMorePhotos(page, limit)
+                singleCollectionViewModel.loadMorePhotos(limit)
             }
         })
 
-        if (intent.hasExtra(EXTRA_COLLECTION)) {
-            collection = IntentCompat.getSerializableExtra(intent, EXTRA_COLLECTION, Collection::class.java)
-            val currentCollection = collection ?: return
-            singlePresenter = SinglePresenter(collectionService, this, currentCollection)
-            singlePresenter.loadCollection(currentCollection)
-            singlePresenter.loadPhotos(page, limit)
+        singleCollectionViewModel.collection?.let {
+            supportActionBar?.setTitle(it.title.orEmpty())
+        }
+        observeViewModel()
+    }
+
+    private fun observeViewModel() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    singleCollectionViewModel.loading.collect { loading ->
+                        if (loading) showLoading() else hideLoading()
+                    }
+                }
+                launch {
+                    singleCollectionViewModel.photos.collect { photos ->
+                        photoAdapter.submitList(photos)
+                    }
+                }
+                launch {
+                    singleCollectionViewModel.error.collect { error ->
+                        showErrorSnackbar(binding.parent, error)
+                    }
+                }
+                launch {
+                    singleCollectionViewModel.events.collect { event ->
+                        when (event) {
+                            is SingleCollectionEvent.OpenPhoto ->
+                                startActivity(DetailActivity.getDetailActivityIntent(this@SingleCollectionActivity, event.photo))
+
+                            is SingleCollectionEvent.OpenUser ->
+                                startActivity(UserActivity.getUserActivityIntent(this@SingleCollectionActivity, event.user))
+                        }
+                    }
+                }
+            }
         }
     }
 
-    override fun showLoading() {
+    private fun showLoading() {
         binding.activitySingleSwipeRefreshLayout.isRefreshing = true
     }
 
-    override fun hideLoading() {
+    private fun hideLoading() {
         if (binding.activitySingleSwipeRefreshLayout.isRefreshing) {
             binding.activitySingleSwipeRefreshLayout.isRefreshing = false
         }
     }
 
-    override fun showUser(user: User) {
-        val intent = UserActivity.getUserActivityIntent(this, user)
-        startActivity(intent)
+    override fun onRefresh() {
+        singleCollectionViewModel.loadPhotos(limit)
     }
 
-    override fun showPhoto(photo: Photo) {
-        val intent = DetailActivity.getDetailActivityIntent(this, photo)
-        startActivity(intent)
+    override fun onItemClick(baseModel: BaseModel) {
+        singleCollectionViewModel.openPhoto(baseModel as Photo)
     }
 
-    override fun showCollectionDetails(collection: Collection) {
-        supportActionBar?.setTitle(collection.title.orEmpty())
-    }
-
-    override fun refreshPhotos(list: List<Photo>) {
-        photoAdapter.setPhotos(list)
-    }
-
-    override fun addPhotos(list: List<Photo>) {
-        photoAdapter.addPhotos(list)
-    }
-
-    override fun showError(s: String) {
-        showErrorSnackbar(binding.parent, s)
+    override fun onUserClick(user: User) {
+        singleCollectionViewModel.openUser(user)
     }
 
     override fun setToolbar() {
@@ -129,25 +142,10 @@ class SingleCollectionActivity : BaseActivity(), SingleContract.View, RecyclerVi
         return super.onOptionsItemSelected(item)
     }
 
-    override fun onItemClick(baseModel: BaseModel) {
-        singlePresenter.openPhoto(baseModel as Photo)
-    }
-
-    override fun onUserClick(user: User) {
-        singlePresenter.openUser(user)
-    }
-
-    override fun onRefresh() {
-        page = 1
-        singlePresenter.loadPhotos(page, limit)
-    }
-
     companion object {
-        private const val EXTRA_COLLECTION = "extra_collection"
-
         fun getSingleCollectionIntent(context: Context, collection: Collection): Intent {
             val intent = Intent(context, SingleCollectionActivity::class.java)
-            intent.putExtra(EXTRA_COLLECTION, collection)
+            intent.putExtra(SingleCollectionViewModel.EXTRA_COLLECTION, collection)
             return intent
         }
     }

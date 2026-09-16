@@ -1,4 +1,4 @@
-package com.codemybrainsout.imageviewer.viewmodel
+package com.codemybrainsout.imageviewer.item
 
 import android.content.Context
 import android.graphics.Color
@@ -12,43 +12,51 @@ import androidx.databinding.BindingAdapter
 import com.bumptech.glide.Glide
 import com.codemybrainsout.imageviewer.R
 import com.codemybrainsout.imageviewer.listener.RecyclerViewItemClickListener
-import com.codemybrainsout.imageviewer.model.Photo
+import com.codemybrainsout.imageviewer.model.Collection
 
 /**
  *
- *  Viewmodel required for binding photo data to item_photo.xml
+ * Viewmodel required for binding collection data to item_collection.xml
  *
  * Created by ahulr on 08-06-2017.
  */
-class PhotoViewModel(private val context: Context, var photo: Photo) : BaseObservable() {
+class CollectionItemViewModel(private val context: Context, var collection: Collection) : BaseObservable() {
 
     var recyclerViewItemClickListener: RecyclerViewItemClickListener? = null
 
     val color: Int
-        get() = if (photo.color.isNullOrEmpty()) {
-            ContextCompat.getColor(context, R.color.grey)
-        } else {
-            Color.parseColor(photo.color)
+        get() {
+            val coverColor = collection.coverPhoto?.color
+            if (coverColor.isNullOrEmpty()) {
+                return ContextCompat.getColor(context, R.color.grey)
+            }
+            return Color.parseColor(coverColor)
         }
 
     val user: String
-        get() = photo.user?.name.orEmpty()
+        get() = collection.user?.name.orEmpty()
 
     val username: String
-        get() = photo.user?.username?.let { "@$it" }.orEmpty()
+        get() = collection.user?.username?.let { "@$it" }.orEmpty()
+
+    val title: String
+        get() = collection.title.orEmpty()
+
+    val description: String
+        get() = collection.description.orEmpty()
 
     val imageUrl: String
-        get() = photo.urls?.regular.orEmpty()
+        get() = collection.coverPhoto?.urls?.regular.orEmpty()
 
     val userImageUrl: String
-        get() = photo.user?.profileImage?.medium.orEmpty()
+        get() = collection.user?.profileImage?.medium.orEmpty()
 
-    fun onClickPhoto(): View.OnClickListener = View.OnClickListener {
-        recyclerViewItemClickListener?.onItemClick(photo)
+    fun onClickCollection(): View.OnClickListener = View.OnClickListener {
+        recyclerViewItemClickListener?.onItemClick(collection)
     }
 
     fun onClickUser(): View.OnClickListener = View.OnClickListener {
-        photo.user?.let { recyclerViewItemClickListener?.onUserClick(it) }
+        collection.user?.let { recyclerViewItemClickListener?.onUserClick(it) }
     }
 
     companion object {
