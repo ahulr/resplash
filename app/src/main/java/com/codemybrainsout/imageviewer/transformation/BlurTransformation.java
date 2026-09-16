@@ -4,97 +4,92 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
-import android.os.Build;
-import android.renderscript.Allocation;
-import android.renderscript.Element;
-import android.renderscript.RenderScript;
-import android.renderscript.ScriptIntrinsicBlur;
-import android.support.v8.renderscript.RSRuntimeException;
+import android.renderscript.RSRuntimeException;
 
-import com.bumptech.glide.Glide;
-import com.bumptech.glide.load.Transformation;
-import com.bumptech.glide.load.engine.Resource;
+import androidx.annotation.NonNull;
+
 import com.bumptech.glide.load.engine.bitmap_recycle.BitmapPool;
-import com.bumptech.glide.load.resource.bitmap.BitmapResource;
+import com.bumptech.glide.load.resource.bitmap.BitmapTransformation;
 import com.codemybrainsout.imageviewer.utility.ImageUtils;
 
+import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 
 /**
  * Created by ahulr on 10-06-2017.
+ * <p>
+ * Updated for Glide 4: extends {@link BitmapTransformation} instead of the removed
+ * Glide 3 {@code com.bumptech.glide.load.Transformation} API.
  */
 
-public class BlurTransformation implements Transformation<Bitmap> {
+public class BlurTransformation extends BitmapTransformation {
+
+    private static final Charset CHARSET = StandardCharsets.UTF_8;
+    private static final String ID = "com.codemybrainsout.imageviewer.transformation.BlurTransformation";
 
     private static int MAX_RADIUS = 25;
     private static int DEFAULT_DOWN_SAMPLING = 1;
 
-    private Context mContext;
-    private BitmapPool mBitmapPool;
-
-    private int mRadius;
-    private int mSampling;
+    private final Context context;
+    private final int radius;
+    private final int sampling;
 
     public BlurTransformation(Context context) {
-        this(context, Glide.get(context).getBitmapPool(), MAX_RADIUS, DEFAULT_DOWN_SAMPLING);
-    }
-
-    public BlurTransformation(Context context, BitmapPool pool) {
-        this(context, pool, MAX_RADIUS, DEFAULT_DOWN_SAMPLING);
-    }
-
-    public BlurTransformation(Context context, BitmapPool pool, int radius) {
-        this(context, pool, radius, DEFAULT_DOWN_SAMPLING);
+        this(context, MAX_RADIUS, DEFAULT_DOWN_SAMPLING);
     }
 
     public BlurTransformation(Context context, int radius) {
-        this(context, Glide.get(context).getBitmapPool(), radius, DEFAULT_DOWN_SAMPLING);
+        this(context, radius, DEFAULT_DOWN_SAMPLING);
     }
 
     public BlurTransformation(Context context, int radius, int sampling) {
-        this(context, Glide.get(context).getBitmapPool(), radius, sampling);
-    }
-
-    public BlurTransformation(Context context, BitmapPool pool, int radius, int sampling) {
-        mContext = context.getApplicationContext();
-        mBitmapPool = pool;
-        mRadius = radius;
-        mSampling = sampling;
+        this.context = context.getApplicationContext();
+        this.radius = radius;
+        this.sampling = sampling;
     }
 
     @Override
-    public Resource<Bitmap> transform(Resource<Bitmap> resource, int outWidth, int outHeight) {
-        Bitmap source = resource.get();
+    protected Bitmap transform(@NonNull BitmapPool pool, @NonNull Bitmap toTransform, int outWidth, int outHeight) {
+        int scaledWidth = toTransform.getWidth() / sampling;
+        int scaledHeight = toTransform.getHeight() / sampling;
 
-        int width = source.getWidth();
-        int height = source.getHeight();
-        int scaledWidth = width / mSampling;
-        int scaledHeight = height / mSampling;
-
-        Bitmap bitmap = mBitmapPool.get(scaledWidth, scaledHeight, Bitmap.Config.ARGB_8888);
+        Bitmap bitmap = pool.get(scaledWidth, scaledHeight, Bitmap.Config.ARGB_8888);
         if (bitmap == null) {
             bitmap = Bitmap.createBitmap(scaledWidth, scaledHeight, Bitmap.Config.ARGB_8888);
         }
 
         Canvas canvas = new Canvas(bitmap);
-        canvas.scale(1 / (float) mSampling, 1 / (float) mSampling);
+        canvas.scale(1 / (float) sampling, 1 / (float) sampling);
         Paint paint = new Paint();
         paint.setFlags(Paint.FILTER_BITMAP_FLAG);
-        canvas.drawBitmap(source, 0, 0, paint);
+        canvas.drawBitmap(toTransform, 0, 0, paint);
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR2) {
-            try {
-                bitmap = ImageUtils.blur(mContext, bitmap, mRadius);
-            } catch (RSRuntimeException e) {
-                e.printStackTrace();
-            }
+        try {
+            bitmap = ImageUtils.blur(context, bitmap, radius);
+        } catch (RSRuntimeException e) {
+            e.printStackTrace();
         }
 
-        return BitmapResource.obtain(bitmap, mBitmapPool);
+        return bitmap;
     }
 
     @Override
-    public String getId() {
-        return "BlurTransformation(radius=" + mRadius + ", sampling=" + mSampling + ")";
+    public boolean equals(Object o) {
+        if (o instanceof BlurTransformation) {
+            BlurTransformation other = (BlurTransformation) o;
+            return radius == other.radius && sampling == other.sampling;
+        }
+        return false;
+    }
+
+    @Override
+    public int hashCode() {
+        return (ID + "(" + radius + "," + sampling + ")").hashCode();
+    }
+
+    @Override
+    public void updateDiskCacheKey(@NonNull MessageDigest messageDigest) {
+        messageDigest.update((ID + "(" + radius + "," + sampling + ")").getBytes(CHARSET));
     }
 }

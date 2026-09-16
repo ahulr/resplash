@@ -18,9 +18,6 @@ public interface PhotoService {
     @GET("/photos")
     Observable<List<Photo>> getPhotos(@Query("page") int page, @Query("per_page") int limit, @Query("order_by") String orderBy); //orderBy: latest, oldest, popular
 
-    @GET("/photos/curated")
-    Observable<List<Photo>> getCuratedPhotos(@Query("page") int page, @Query("per_page") int limit, @Query("order_by") String orderBy); //orderBy: latest, oldest, popular
-
     @GET("/photos/{id}")
     Observable<Photo> getSinglePhoto(@Path("id") String id);
 

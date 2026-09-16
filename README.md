@@ -22,18 +22,6 @@ The app uses Unsplash APIs to retrieve and display HD images. Additionally, the 
 ### Info
 <img src="screenshots/exif.png" width="300">
 
-## Credits
-
-This project was initiated by **Code My Brains Out**. You can contribute to this project by submitting issues or/and by forking this repo and sending a pull request.
-
-![](http://codemybrainsout.com/files/img/logo-small.png)
-
-Follow us on:
-
-[![Facebook](http://codemybrainsout.com/files/img/fb.png)](https://www.facebook.com/codemybrainsout)&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;[![Twitter](http://codemybrainsout.com/files/img/tw.png)](https://twitter.com/codemybrainsout)
-
-Author: [Rahul Juneja](https://github.com/ahulr)
-
 # License
 ```
 Copyright (C) 2016 Code My Brains Out

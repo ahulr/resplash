@@ -13,7 +13,7 @@ public class Collection extends BaseModel implements Serializable {
 
     @SerializedName("id")
     @Expose
-    private Integer id;
+    private String id;
     @SerializedName("title")
     @Expose
     private String title;
@@ -48,11 +48,11 @@ public class Collection extends BaseModel implements Serializable {
     @Expose
     private User user;
 
-    public Integer getId() {
+    public String getId() {
         return id;
     }
 
-    public void setId(Integer id) {
+    public void setId(String id) {
         this.id = id;
     }
 

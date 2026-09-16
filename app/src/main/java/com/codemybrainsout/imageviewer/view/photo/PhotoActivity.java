@@ -3,17 +3,19 @@ package com.codemybrainsout.imageviewer.view.photo;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
-import android.support.v4.widget.SwipeRefreshLayout;
-import android.support.v7.app.ActionBar;
-import android.support.v7.widget.LinearLayoutManager;
-import android.support.v7.widget.RecyclerView;
-import android.support.v7.widget.Toolbar;
 import android.view.MenuItem;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 
+import androidx.appcompat.app.ActionBar;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+import androidx.appcompat.widget.Toolbar;
+
 import com.codemybrainsout.imageviewer.R;
 import com.codemybrainsout.imageviewer.api.PhotoService;
+import com.codemybrainsout.imageviewer.databinding.ActivityPhotoBinding;
 import com.codemybrainsout.imageviewer.listener.EndlessRecyclerViewScrollListener;
 import com.codemybrainsout.imageviewer.listener.RecyclerViewItemClickListener;
 import com.codemybrainsout.imageviewer.model.BaseModel;
@@ -27,21 +29,9 @@ import java.util.List;
 
 import javax.inject.Inject;
 
-import butterknife.BindView;
-import butterknife.ButterKnife;
-
 public class PhotoActivity extends BaseActivity implements PhotoContract.View, RecyclerViewItemClickListener, SwipeRefreshLayout.OnRefreshListener {
 
-    @BindView(R.id.activity_photo_toolbar)
-    Toolbar activityPhotoToolbar;
-    @BindView(R.id.activity_photo_swipe_refresh_layout)
-    SwipeRefreshLayout activityPhotoSwipeRefreshLayout;
-    @BindView(R.id.activity_photo_RV)
-    RecyclerView activityPhotoRV;
-    @BindView(R.id.activity_photo_RL)
-    RelativeLayout activityPhotoRL;
-    @BindView(R.id.parent)
-    LinearLayout parent;
+    private ActivityPhotoBinding binding;
 
     @Inject
     public PhotoAdapter photoAdapter;
@@ -63,8 +53,8 @@ public class PhotoActivity extends BaseActivity implements PhotoContract.View, R
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_photo);
-        ButterKnife.bind(this);
+        binding = ActivityPhotoBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
         setToolbar();
 
         PhotoComponent photoComponent = DaggerPhotoComponent.builder()
@@ -73,12 +63,12 @@ public class PhotoActivity extends BaseActivity implements PhotoContract.View, R
                 .build();
         photoComponent.inject(this);
 
-        activityPhotoSwipeRefreshLayout.setOnRefreshListener(this);
+        binding.activityPhotoSwipeRefreshLayout.setOnRefreshListener(this);
         photoAdapter.setRecyclerViewItemClickListener(this);
         LinearLayoutManager linearLayoutManager = new LinearLayoutManager(this);
-        activityPhotoRV.setLayoutManager(linearLayoutManager);
-        activityPhotoRV.setAdapter(photoAdapter);
-        activityPhotoRV.addOnScrollListener(new EndlessRecyclerViewScrollListener(linearLayoutManager) {
+        binding.activityPhotoRV.setLayoutManager(linearLayoutManager);
+        binding.activityPhotoRV.setAdapter(photoAdapter);
+        binding.activityPhotoRV.addOnScrollListener(new EndlessRecyclerViewScrollListener(linearLayoutManager) {
             @Override
             public void onLoadMore(int page, int totalItemsCount, RecyclerView view) {
 
@@ -92,13 +82,13 @@ public class PhotoActivity extends BaseActivity implements PhotoContract.View, R
 
     @Override
     public void showLoading() {
-        activityPhotoSwipeRefreshLayout.setRefreshing(true);
+        binding.activityPhotoSwipeRefreshLayout.setRefreshing(true);
     }
 
     @Override
     public void hideLoading() {
-        if (activityPhotoSwipeRefreshLayout.isRefreshing()) {
-            activityPhotoSwipeRefreshLayout.setRefreshing(false);
+        if (binding.activityPhotoSwipeRefreshLayout.isRefreshing()) {
+            binding.activityPhotoSwipeRefreshLayout.setRefreshing(false);
         }
     }
 
@@ -126,13 +116,13 @@ public class PhotoActivity extends BaseActivity implements PhotoContract.View, R
 
     @Override
     public void showError(String s) {
-        showErrorSnackbar(parent, s);
+        showErrorSnackbar(binding.parent, s);
     }
 
     @Override
     public void setToolbar() {
 
-        setSupportActionBar(activityPhotoToolbar);
+        setSupportActionBar(binding.activityPhotoToolbar);
         ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
             actionBar.setTitle(getString(R.string.title_photo));

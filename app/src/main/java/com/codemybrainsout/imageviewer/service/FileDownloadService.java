@@ -2,6 +2,7 @@ package com.codemybrainsout.imageviewer.service;
 
 import android.app.IntentService;
 import android.app.Notification;
+import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.WallpaperManager;
@@ -18,8 +19,8 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Environment;
 import android.provider.MediaStore;
-import android.support.v4.app.NotificationCompat;
-import android.support.v4.content.LocalBroadcastManager;
+import androidx.core.app.NotificationCompat;
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import android.text.TextUtils;
 import android.util.Log;
 
@@ -46,6 +47,7 @@ public class FileDownloadService extends IntentService {
 
     // Used to identify when the IntentService finishes
     public static final String ACTION_DOWNLOAD_COMPLETE = "com.codemybrainsout.imageviewer.ACTION_DOWNLOAD_COMPLETE";
+    private static final String CHANNEL_ID = "downloads";
     private NotificationManager mNotifyManager;
     private NotificationCompat.Builder mBuilder;
     private int id = 1;
@@ -85,7 +87,13 @@ public class FileDownloadService extends IntentService {
         }
 
         mNotifyManager = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
-        mBuilder = new NotificationCompat.Builder(this);
+
+        // Notification channels are required on API 26+ (the app's minSdk)
+        NotificationChannel channel = new NotificationChannel(CHANNEL_ID,
+                getResources().getString(R.string.app_name), NotificationManager.IMPORTANCE_HIGH);
+        mNotifyManager.createNotificationChannel(channel);
+
+        mBuilder = new NotificationCompat.Builder(this, CHANNEL_ID);
         mBuilder.setContentTitle(getResources().getString(R.string.app_name))
                 .setContentText("Downloading image")
                 .setOngoing(true)
@@ -96,7 +104,7 @@ public class FileDownloadService extends IntentService {
         mNotifyManager.notify(id, mBuilder.build());
 
         try {
-            Bitmap bitmap = Glide.with(this).load(url).asBitmap().into(Target.SIZE_ORIGINAL, Target.SIZE_ORIGINAL).get();
+            Bitmap bitmap = Glide.with(this).asBitmap().load(url).into(Target.SIZE_ORIGINAL, Target.SIZE_ORIGINAL).get();
             if (bitmap != null) {
                 if (wallpaper) {
                     setAsWallpaper(bitmap);
@@ -172,7 +180,7 @@ public class FileDownloadService extends IntentService {
         i.setAction(Intent.ACTION_VIEW);
         i.setDataAndType(contentUri, "image/*");
         i.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
-        PendingIntent pendingIntent = PendingIntent.getActivity(this, 0 /* Request code */, i, PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent pendingIntent = PendingIntent.getActivity(this, 0 /* Request code */, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         Intent intent = new Intent(Intent.ACTION_ATTACH_DATA);
         intent.addCategory(Intent.CATEGORY_DEFAULT);
@@ -180,7 +188,7 @@ public class FileDownloadService extends IntentService {
         intent.putExtra("mimeType", "image/*");
         intent.putExtra("save_path", contentUri);
         givePermissionToEveryApp(intent, contentUri);
-        PendingIntent setAsIntent = PendingIntent.getActivity(this, 1 /* Request code */, Intent.createChooser(intent, "Select service:"), PendingIntent.FLAG_UPDATE_CURRENT);
+        PendingIntent setAsIntent = PendingIntent.getActivity(this, 1 /* Request code */, Intent.createChooser(intent, "Select service:"), PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
         Uri defaultSoundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION);
         Bitmap icon = BitmapFactory.decodeResource(getResources(), R.mipmap.ic_launcher);
@@ -190,12 +198,12 @@ public class FileDownloadService extends IntentService {
         mBuilder.setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(title)
                 .setContentText(description)
-                .setStyle(new android.support.v7.app.NotificationCompat.BigPictureStyle().setBigContentTitle(title).bigPicture(bitmap).bigLargeIcon(icon).setSummaryText(description))
+                .setStyle(new androidx.core.app.NotificationCompat.BigPictureStyle().setBigContentTitle(title).bigPicture(bitmap).bigLargeIcon(icon).setSummaryText(description))
                 .addAction(R.drawable.ic_wallpaper, "Set as Wallpaper", setAsIntent)
                 .setAutoCancel(true)
                 .setVibrate(new long[]{0, 100, 100, 100, 100})
                 .setSound(defaultSoundUri)
-                .setPriority(android.support.v7.app.NotificationCompat.PRIORITY_DEFAULT)
+                .setPriority(androidx.core.app.NotificationCompat.PRIORITY_DEFAULT)
                 .setOngoing(false)
                 .setProgress(0, 0, false)
                 .setContentIntent(pendingIntent);

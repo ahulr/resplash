@@ -2,14 +2,15 @@ package com.codemybrainsout.imageviewer.view.home;
 
 import android.content.Intent;
 import android.os.Bundle;
-import android.support.v7.widget.CardView;
-import android.support.v7.widget.RecyclerView;
-import android.support.v7.widget.StaggeredGridLayoutManager;
 import android.widget.RelativeLayout;
 
-import com.codemybrainsout.imageviewer.R;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.StaggeredGridLayoutManager;
+import androidx.cardview.widget.CardView;
+
 import com.codemybrainsout.imageviewer.api.CollectionService;
 import com.codemybrainsout.imageviewer.api.PhotoService;
+import com.codemybrainsout.imageviewer.databinding.ActivityHomeBinding;
 import com.codemybrainsout.imageviewer.listener.FooterItemClickListener;
 import com.codemybrainsout.imageviewer.listener.RecyclerViewItemClickListener;
 import com.codemybrainsout.imageviewer.model.BaseModel;
@@ -28,19 +29,11 @@ import java.util.List;
 
 import javax.inject.Inject;
 
-import butterknife.BindView;
-import butterknife.ButterKnife;
-import butterknife.OnClick;
 import timber.log.Timber;
 
 public class HomeActivity extends BaseActivity implements HomeContract.View, RecyclerViewItemClickListener, FooterItemClickListener {
 
-    @BindView(R.id.activity_home_RV)
-    RecyclerView activityHomeRV;
-    @BindView(R.id.activity_home_search_CV)
-    CardView activityHomeSearchCV;
-    @BindView(R.id.parent)
-    RelativeLayout parent;
+    private ActivityHomeBinding binding;
 
     @Inject
     public MultiViewAdapter multiViewAdapter;
@@ -54,8 +47,8 @@ public class HomeActivity extends BaseActivity implements HomeContract.View, Rec
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_home);
-        ButterKnife.bind(this);
+        binding = ActivityHomeBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
 
         HomeComponent homeComponent = DaggerHomeComponent.builder()
                 .appComponent(getAppComponent())
@@ -67,20 +60,22 @@ public class HomeActivity extends BaseActivity implements HomeContract.View, Rec
         multiViewAdapter.setFooterItemClickListener(this);
 
         StaggeredGridLayoutManager staggeredGridLayoutManager = new StaggeredGridLayoutManager(2, 1);
-        activityHomeRV.setLayoutManager(staggeredGridLayoutManager);
-        activityHomeRV.setAdapter(multiViewAdapter);
+        binding.activityHomeRV.setLayoutManager(staggeredGridLayoutManager);
+        binding.activityHomeRV.setAdapter(multiViewAdapter);
+
+        binding.activityHomeSearchCV.setOnClickListener(v -> openSearch());
 
         homePresenter.loadPhotos(limit, orderBy);
     }
 
     @Override
     public void showLoading() {
-        addProgressLayout(this, parent);
+        addProgressLayout(this, binding.parent);
     }
 
     @Override
     public void hideLoading() {
-        removeProgressLayout(parent);
+        removeProgressLayout(binding.parent);
     }
 
     @Override
@@ -110,7 +105,7 @@ public class HomeActivity extends BaseActivity implements HomeContract.View, Rec
 
     @Override
     public void showError(String s) {
-        showErrorSnackbar(parent, s);
+        showErrorSnackbar(binding.parent, s);
     }
 
     @Override
@@ -157,7 +152,6 @@ public class HomeActivity extends BaseActivity implements HomeContract.View, Rec
 
     }
 
-    @OnClick(R.id.activity_home_search_CV)
     public void openSearch() {
         Intent intent = SearchActivity.getSearchIntent(this);
         startActivity(intent);

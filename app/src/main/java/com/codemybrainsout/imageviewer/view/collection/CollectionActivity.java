@@ -3,17 +3,19 @@ package com.codemybrainsout.imageviewer.view.collection;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
-import android.support.v4.widget.SwipeRefreshLayout;
-import android.support.v7.app.ActionBar;
-import android.support.v7.widget.LinearLayoutManager;
-import android.support.v7.widget.RecyclerView;
-import android.support.v7.widget.Toolbar;
 import android.view.MenuItem;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 
+import androidx.appcompat.app.ActionBar;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+import androidx.appcompat.widget.Toolbar;
+
 import com.codemybrainsout.imageviewer.R;
 import com.codemybrainsout.imageviewer.api.CollectionService;
+import com.codemybrainsout.imageviewer.databinding.ActivityCollectionBinding;
 import com.codemybrainsout.imageviewer.listener.EndlessRecyclerViewScrollListener;
 import com.codemybrainsout.imageviewer.listener.RecyclerViewItemClickListener;
 import com.codemybrainsout.imageviewer.model.BaseModel;
@@ -27,22 +29,11 @@ import java.util.List;
 
 import javax.inject.Inject;
 
-import butterknife.BindView;
-import butterknife.ButterKnife;
 import timber.log.Timber;
 
 public class CollectionActivity extends BaseActivity implements CollectionContract.View, RecyclerViewItemClickListener, SwipeRefreshLayout.OnRefreshListener {
 
-    @BindView(R.id.activity_collection_toolbar)
-    Toolbar activityCollectionToolbar;
-    @BindView(R.id.activity_collection_swipe_refresh_layout)
-    SwipeRefreshLayout activityCollectionSwipeRefreshLayout;
-    @BindView(R.id.activity_collection_RV)
-    RecyclerView activityCollectionRV;
-    @BindView(R.id.activity_collection_RL)
-    RelativeLayout activityCollectionRL;
-    @BindView(R.id.parent)
-    LinearLayout parent;
+    private ActivityCollectionBinding binding;
 
     @Inject
     public CollectionAdapter collectionAdapter;
@@ -55,8 +46,8 @@ public class CollectionActivity extends BaseActivity implements CollectionContra
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_collection);
-        ButterKnife.bind(this);
+        binding = ActivityCollectionBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
         setToolbar();
 
         CollectionComponent collectionComponent = DaggerCollectionComponent.builder()
@@ -66,10 +57,10 @@ public class CollectionActivity extends BaseActivity implements CollectionContra
 
         collectionAdapter.setRecyclerViewItemClickListener(this);
         LinearLayoutManager linearLayoutManager = new LinearLayoutManager(this);
-        activityCollectionRV.setLayoutManager(linearLayoutManager);
-        activityCollectionRV.setAdapter(collectionAdapter);
-        activityCollectionSwipeRefreshLayout.setOnRefreshListener(this);
-        activityCollectionRV.addOnScrollListener(new EndlessRecyclerViewScrollListener(linearLayoutManager) {
+        binding.activityCollectionRV.setLayoutManager(linearLayoutManager);
+        binding.activityCollectionRV.setAdapter(collectionAdapter);
+        binding.activityCollectionSwipeRefreshLayout.setOnRefreshListener(this);
+        binding.activityCollectionRV.addOnScrollListener(new EndlessRecyclerViewScrollListener(linearLayoutManager) {
             @Override
             public void onLoadMore(int page, int totalItemsCount, RecyclerView view) {
                 collectionPresenter.loadMoreCollections(page, limit);
@@ -81,13 +72,13 @@ public class CollectionActivity extends BaseActivity implements CollectionContra
 
     @Override
     public void showLoading() {
-        activityCollectionSwipeRefreshLayout.setRefreshing(true);
+        binding.activityCollectionSwipeRefreshLayout.setRefreshing(true);
     }
 
     @Override
     public void hideLoading() {
-        if (activityCollectionSwipeRefreshLayout.isRefreshing()) {
-            activityCollectionSwipeRefreshLayout.setRefreshing(false);
+        if (binding.activityCollectionSwipeRefreshLayout.isRefreshing()) {
+            binding.activityCollectionSwipeRefreshLayout.setRefreshing(false);
         }
     }
 
@@ -115,7 +106,7 @@ public class CollectionActivity extends BaseActivity implements CollectionContra
 
     @Override
     public void showError(String s) {
-        showErrorSnackbar(parent, s);
+        showErrorSnackbar(binding.parent, s);
     }
 
     public static Intent getCollectionActivityIntent(Context context) {
@@ -125,7 +116,7 @@ public class CollectionActivity extends BaseActivity implements CollectionContra
 
     @Override
     public void setToolbar() {
-        setSupportActionBar(activityCollectionToolbar);
+        setSupportActionBar(binding.activityCollectionToolbar);
         ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
             actionBar.setTitle(getString(R.string.title_collection));

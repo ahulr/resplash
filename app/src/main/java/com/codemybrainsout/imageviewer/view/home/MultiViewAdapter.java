@@ -2,17 +2,21 @@ package com.codemybrainsout.imageviewer.view.home;
 
 import android.content.Context;
 import android.graphics.Color;
-import android.support.v7.widget.RecyclerView;
-import android.support.v7.widget.StaggeredGridLayoutManager;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.TextView;
 
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.StaggeredGridLayoutManager;
+
 import com.bumptech.glide.Glide;
 import com.codemybrainsout.imageviewer.R;
 import com.codemybrainsout.imageviewer.custom.SquareImageView;
+import com.codemybrainsout.imageviewer.databinding.ItemCollectionMinimalBinding;
+import com.codemybrainsout.imageviewer.databinding.ItemFooterBinding;
+import com.codemybrainsout.imageviewer.databinding.ItemPhotoMinimalBinding;
 import com.codemybrainsout.imageviewer.listener.FooterItemClickListener;
 import com.codemybrainsout.imageviewer.model.BaseModel;
 import com.codemybrainsout.imageviewer.model.Collection;
@@ -22,9 +26,6 @@ import com.codemybrainsout.imageviewer.listener.RecyclerViewItemClickListener;
 
 import java.util.ArrayList;
 import java.util.List;
-
-import butterknife.BindView;
-import butterknife.ButterKnife;
 
 /**
  * Created by ahulr on 10-06-2017.
@@ -63,22 +64,18 @@ public class MultiViewAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
     public RecyclerView.ViewHolder onCreateViewHolder(ViewGroup parent, int viewType) {
         RecyclerView.ViewHolder viewHolder = null;
         LayoutInflater inflater = LayoutInflater.from(parent.getContext());
-        View v;
 
         switch (viewType) {
             case VIEW_TYPE_PHOTO:
-                v = inflater.inflate(R.layout.item_photo_minimal, parent, false);
-                viewHolder = new PhotoViewHolder(v);
+                viewHolder = new PhotoViewHolder(ItemPhotoMinimalBinding.inflate(inflater, parent, false));
                 break;
 
             case VIEW_TYPE_COLLECTION:
-                v = inflater.inflate(R.layout.item_collection_minimal, parent, false);
-                viewHolder = new CollectionViewHolder(v);
+                viewHolder = new CollectionViewHolder(ItemCollectionMinimalBinding.inflate(inflater, parent, false));
                 break;
 
             case VIEW_TYPE_FOOTER:
-                v = inflater.inflate(R.layout.item_footer, parent, false);
-                viewHolder = new FooterViewHolder(v);
+                viewHolder = new FooterViewHolder(ItemFooterBinding.inflate(inflater, parent, false));
                 StaggeredGridLayoutManager.LayoutParams layoutParams = (StaggeredGridLayoutManager.LayoutParams) viewHolder.itemView.getLayoutParams();
                 layoutParams.setFullSpan(true);
                 break;
@@ -117,10 +114,16 @@ public class MultiViewAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
 
     private void setCollection(CollectionViewHolder holder, int position) {
         Collection collection = (Collection) itemList.get(position);
-        holder.itemCollectionalMinimalIV.setBackgroundColor(Color.parseColor(collection.getCoverPhoto().getColor()));
-        Glide.with(context)
-                .load(collection.getCoverPhoto().getUrls().getSmall())
-                .into(holder.itemCollectionalMinimalIV);
+        if (collection.getCoverPhoto() != null && !android.text.TextUtils.isEmpty(collection.getCoverPhoto().getColor())) {
+            holder.itemCollectionalMinimalIV.setBackgroundColor(Color.parseColor(collection.getCoverPhoto().getColor()));
+        } else {
+            holder.itemCollectionalMinimalIV.setBackgroundColor(Color.GRAY);
+        }
+        if (collection.getCoverPhoto() != null && collection.getCoverPhoto().getUrls() != null) {
+            Glide.with(context)
+                    .load(collection.getCoverPhoto().getUrls().getSmall())
+                    .into(holder.itemCollectionalMinimalIV);
+        }
     }
 
     private void setPhoto(PhotoViewHolder holder, int position) {
@@ -178,12 +181,11 @@ public class MultiViewAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
 
     public class PhotoViewHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
 
-        @BindView(R.id.item_photo_minimal_IV)
         SquareImageView itemPhotoMinimalIV;
 
-        public PhotoViewHolder(View itemView) {
-            super(itemView);
-            ButterKnife.bind(this, itemView);
+        public PhotoViewHolder(ItemPhotoMinimalBinding binding) {
+            super(binding.getRoot());
+            this.itemPhotoMinimalIV = binding.itemPhotoMinimalIV;
             itemView.setOnClickListener(this);
         }
 
@@ -198,12 +200,11 @@ public class MultiViewAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
 
     public class CollectionViewHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
 
-        @BindView(R.id.item_collection_minimal_IV)
         SquareImageView itemCollectionalMinimalIV;
 
-        public CollectionViewHolder(View itemView) {
-            super(itemView);
-            ButterKnife.bind(this, itemView);
+        public CollectionViewHolder(ItemCollectionMinimalBinding binding) {
+            super(binding.getRoot());
+            this.itemCollectionalMinimalIV = binding.itemCollectionMinimalIV;
             itemView.setOnClickListener(this);
         }
 
@@ -217,12 +218,11 @@ public class MultiViewAdapter extends RecyclerView.Adapter<RecyclerView.ViewHold
 
     public class FooterViewHolder extends RecyclerView.ViewHolder implements View.OnClickListener {
 
-        @BindView(R.id.item_footer_TV)
         public TextView itemFooterTV;
 
-        public FooterViewHolder(View itemView) {
-            super(itemView);
-            ButterKnife.bind(this, itemView);
+        public FooterViewHolder(ItemFooterBinding binding) {
+            super(binding.getRoot());
+            this.itemFooterTV = binding.itemFooterTV;
             itemView.setOnClickListener(this);
         }
 

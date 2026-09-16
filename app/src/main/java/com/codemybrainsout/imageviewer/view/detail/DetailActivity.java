@@ -6,9 +6,6 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.graphics.Color;
 import android.os.Bundle;
-import android.support.v4.content.LocalBroadcastManager;
-import android.support.v7.app.ActionBar;
-import android.support.v7.widget.Toolbar;
 import android.text.TextUtils;
 import android.view.MenuItem;
 import android.view.View;
@@ -17,11 +14,16 @@ import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
 
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+import androidx.appcompat.app.ActionBar;
+import androidx.appcompat.widget.Toolbar;
+
 import com.bumptech.glide.Glide;
 import com.codemybrainsout.imageviewer.R;
 import com.codemybrainsout.imageviewer.api.PhotoService;
 import com.codemybrainsout.imageviewer.custom.CircleImageView;
 import com.codemybrainsout.imageviewer.custom.ExifDialog;
+import com.codemybrainsout.imageviewer.databinding.ActivityDetailBinding;
 import com.codemybrainsout.imageviewer.model.Exif;
 import com.codemybrainsout.imageviewer.model.Photo;
 import com.codemybrainsout.imageviewer.model.User;
@@ -34,9 +36,6 @@ import java.util.List;
 
 import javax.inject.Inject;
 
-import butterknife.BindView;
-import butterknife.ButterKnife;
-import butterknife.OnClick;
 import it.sephiroth.android.library.imagezoom.ImageViewTouch;
 import pub.devrel.easypermissions.AppSettingsDialog;
 import pub.devrel.easypermissions.EasyPermissions;
@@ -44,28 +43,8 @@ import pub.devrel.easypermissions.EasyPermissions;
 public class DetailActivity extends BaseActivity implements DetailContract.View, EasyPermissions.PermissionCallbacks {
 
     private static final String EXTRA_PHOTO = "photo_extra";
-    private static final String TAG = DetailActivity.class.getSimpleName();
 
-    @BindView(R.id.activity_detail_user_IV)
-    CircleImageView activityDetailUserIV;
-    @BindView(R.id.activity_detail_user_TV)
-    TextView activityDetailUserTV;
-    @BindView(R.id.activity_detail_toolbar)
-    Toolbar activityDetailToolbar;
-    @BindView(R.id.activity_detail_IVT)
-    ImageViewTouch activityDetailIVT;
-    @BindView(R.id.activity_detail_user_LL)
-    LinearLayout activityDetailUserLL;
-    @BindView(R.id.parent)
-    RelativeLayout parent;
-    @BindView(R.id.activity_detail_set_wallpaper_IV)
-    ImageView activityDetailSetWallpaperIV;
-    @BindView(R.id.activity_detail_set_wallpaper)
-    LinearLayout activityDetailSetWallpaper;
-    @BindView(R.id.activity_detail_download)
-    LinearLayout activityDetailDownload;
-    @BindView(R.id.activity_detail_info_LL)
-    LinearLayout activityDetailInfoLL;
+    private ActivityDetailBinding binding;
 
     private Photo photo;
 
@@ -86,9 +65,13 @@ public class DetailActivity extends BaseActivity implements DetailContract.View,
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_detail);
-        ButterKnife.bind(this);
+        binding = ActivityDetailBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
         setToolbar();
+
+        binding.activityDetailSetWallpaper.setOnClickListener(v -> setAsWallpaper());
+        binding.activityDetailDownload.setOnClickListener(v -> downloadImage());
+        binding.activityDetailInfoLL.setOnClickListener(v -> openInfo());
 
         DetailComponent detailComponent = DaggerDetailComponent.builder()
                 .appComponent(getAppComponent())
@@ -105,12 +88,12 @@ public class DetailActivity extends BaseActivity implements DetailContract.View,
 
     @Override
     public void showLoading() {
-        addProgressLayout(this, parent);
+        addProgressLayout(this, binding.parent);
     }
 
     @Override
     public void hideLoading() {
-        removeProgressLayout(parent);
+        removeProgressLayout(binding.parent);
     }
 
     @Override
@@ -122,11 +105,11 @@ public class DetailActivity extends BaseActivity implements DetailContract.View,
         if (!TextUtils.isEmpty(user.getProfileImage().getMedium())) {
             Glide.with(this)
                     .load(user.getProfileImage().getMedium())
-                    .into(activityDetailUserIV);
+                    .into(binding.activityDetailUserIV);
         }
 
-        activityDetailUserTV.setText(user.getName());
-        activityDetailUserLL.setOnClickListener(new View.OnClickListener() {
+        binding.activityDetailUserTV.setText(user.getName());
+        binding.activityDetailUserLL.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
                 mPresenter.openUserDetails(user);
@@ -137,21 +120,20 @@ public class DetailActivity extends BaseActivity implements DetailContract.View,
             Glide.with(this)
                     .load(photo.getUrls().getRegular())
                     .placeholder(Color.parseColor(photo.getColor()))
-                    .into(activityDetailIVT);
+                    .into(binding.activityDetailIVT);
         }
 
         //photo.getLocation();
         //photo.getLikes();
         //photo.getDownloads();
-        activityDetailInfoLL.setVisibility(View.VISIBLE);
+        binding.activityDetailInfoLL.setVisibility(View.VISIBLE);
 
     }
 
-    @OnClick(R.id.activity_detail_set_wallpaper)
     public void setAsWallpaper() {
         if (EasyPermissions.hasPermissions(this, per)) {
             if (!TextUtils.isEmpty(photo.getUrls().getFull())) {
-                activityDetailSetWallpaperIV.performClick();
+                binding.activityDetailSetWallpaperIV.performClick();
                 mPresenter.setAsWallpaper(this, photo.getUrls().getFull());
             }
         } else {
@@ -159,7 +141,6 @@ public class DetailActivity extends BaseActivity implements DetailContract.View,
         }
     }
 
-    @OnClick(R.id.activity_detail_download)
     public void downloadImage() {
         if (EasyPermissions.hasPermissions(this, per)) {
             if (!TextUtils.isEmpty(photo.getUrls().getFull())) {
@@ -170,7 +151,6 @@ public class DetailActivity extends BaseActivity implements DetailContract.View,
         }
     }
 
-    @OnClick(R.id.activity_detail_info_LL)
     public void openInfo() {
         Exif exif = photo.getExif();
         if (exif != null) {
@@ -208,14 +188,14 @@ public class DetailActivity extends BaseActivity implements DetailContract.View,
             if (success) {
 
                 if (wallpaper) {
-                    showErrorSnackbar(parent, R.string.wallpaper_success);
+                    showErrorSnackbar(binding.parent, R.string.wallpaper_success);
                 } else {
-                    showErrorSnackbar(parent, R.string.download_success);
+                    showErrorSnackbar(binding.parent, R.string.download_success);
                 }
 
             } else {
 
-                showErrorSnackbar(parent, R.string.error);
+                showErrorSnackbar(binding.parent, R.string.error);
 
             }
 
@@ -238,12 +218,12 @@ public class DetailActivity extends BaseActivity implements DetailContract.View,
 
     @Override
     public void showError(String s) {
-        showErrorSnackbar(parent, s);
+        showErrorSnackbar(binding.parent, s);
     }
 
     @Override
     public void setToolbar() {
-        setSupportActionBar(activityDetailToolbar);
+        setSupportActionBar(binding.activityDetailToolbar);
         ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
             actionBar.setDisplayShowTitleEnabled(false);

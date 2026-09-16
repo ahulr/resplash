@@ -6,13 +6,6 @@ import android.content.Intent;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
-import android.support.design.widget.AppBarLayout;
-import android.support.design.widget.CollapsingToolbarLayout;
-import android.support.design.widget.CoordinatorLayout;
-import android.support.v7.app.ActionBar;
-import android.support.v7.widget.RecyclerView;
-import android.support.v7.widget.StaggeredGridLayoutManager;
-import android.support.v7.widget.Toolbar;
 import android.text.TextUtils;
 import android.view.MenuItem;
 import android.view.ViewAnimationUtils;
@@ -21,11 +14,17 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import androidx.appcompat.app.ActionBar;
+import androidx.coordinatorlayout.widget.CoordinatorLayout;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.StaggeredGridLayoutManager;
+import androidx.appcompat.widget.Toolbar;
+
 import com.bumptech.glide.Glide;
 import com.codemybrainsout.imageviewer.R;
 import com.codemybrainsout.imageviewer.api.UserService;
 import com.codemybrainsout.imageviewer.custom.CircleImageView;
-import com.codemybrainsout.imageviewer.custom.SquareImageView;
+import com.codemybrainsout.imageviewer.databinding.ActivityUserBinding;
 import com.codemybrainsout.imageviewer.listener.EndlessRecyclerViewScrollListener;
 import com.codemybrainsout.imageviewer.listener.RecyclerViewItemClickListener;
 import com.codemybrainsout.imageviewer.model.BaseModel;
@@ -35,42 +34,18 @@ import com.codemybrainsout.imageviewer.transformation.BlurTransformation;
 import com.codemybrainsout.imageviewer.view.base.BaseActivity;
 import com.codemybrainsout.imageviewer.view.detail.DetailActivity;
 import com.codemybrainsout.imageviewer.view.home.MultiViewAdapter;
+import com.google.android.material.appbar.AppBarLayout;
+import com.google.android.material.appbar.CollapsingToolbarLayout;
 
 import java.util.List;
 
 import javax.inject.Inject;
 
-import butterknife.BindView;
-import butterknife.ButterKnife;
-
 public class UserActivity extends BaseActivity implements UserContract.View, RecyclerViewItemClickListener {
 
     private static final String EXTRA_USER = "extra_user";
 
-    @BindView(R.id.activity_user_toolbar)
-    Toolbar activityUserToolbar;
-    @BindView(R.id.activity_user_background_IV)
-    ImageView activityUserBackgroundIV;
-    @BindView(R.id.activity_user_profile_IV)
-    CircleImageView activityUserProfileIV;
-    @BindView(R.id.activity_user_name_TV)
-    TextView activityUserNameTV;
-    @BindView(R.id.activity_users_followers_TV)
-    TextView activityUsersFollowersTV;
-    @BindView(R.id.activity_users_following_TV)
-    TextView activityUsersFollowingTV;
-    @BindView(R.id.activity_users_social_LL)
-    LinearLayout activityUsersSocialLL;
-    @BindView(R.id.activity_user_bio_TV)
-    TextView activityUserBioTV;
-    @BindView(R.id.activity_user_collapsing_toolbar)
-    CollapsingToolbarLayout activityUserCollapsingToolbar;
-    @BindView(R.id.activity_user_app_bar_layout)
-    AppBarLayout activityUserAppBarLayout;
-    @BindView(R.id.activity_user_photos_RV)
-    RecyclerView activityUserPhotosRV;
-    @BindView(R.id.parent)
-    CoordinatorLayout parent;
+    private ActivityUserBinding binding;
 
     @Inject
     public MultiViewAdapter multiViewAdapter;
@@ -89,8 +64,8 @@ public class UserActivity extends BaseActivity implements UserContract.View, Rec
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_user);
-        ButterKnife.bind(this);
+        binding = ActivityUserBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
         setToolbar();
 
         UserComponent userComponent = DaggerUserComponent.builder()
@@ -101,9 +76,9 @@ public class UserActivity extends BaseActivity implements UserContract.View, Rec
 
         multiViewAdapter.setRecyclerViewItemClickListener(this);
         StaggeredGridLayoutManager staggeredGridLayoutManager = new StaggeredGridLayoutManager(2, 1);
-        activityUserPhotosRV.setLayoutManager(staggeredGridLayoutManager);
-        activityUserPhotosRV.setAdapter(multiViewAdapter);
-        activityUserPhotosRV.addOnScrollListener(new EndlessRecyclerViewScrollListener(staggeredGridLayoutManager) {
+        binding.activityUserPhotosRV.setLayoutManager(staggeredGridLayoutManager);
+        binding.activityUserPhotosRV.setAdapter(multiViewAdapter);
+        binding.activityUserPhotosRV.addOnScrollListener(new EndlessRecyclerViewScrollListener(staggeredGridLayoutManager) {
             @Override
             public void onLoadMore(int page, int totalItemsCount, RecyclerView view) {
                 userPresenter.loadMorePhotos(username, page, limit);
@@ -118,12 +93,12 @@ public class UserActivity extends BaseActivity implements UserContract.View, Rec
     }
 
     private void beginEnterTransition() {
-        activityUserBackgroundIV.post(new Runnable() {
+        binding.activityUserBackgroundIV.post(new Runnable() {
             @Override
             public void run() {
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    final Animator circularReveal = ViewAnimationUtils.createCircularReveal(activityUserBackgroundIV, activityUserBackgroundIV.getWidth() / 2, 0, 0, activityUserBackgroundIV.getWidth());
+                    final Animator circularReveal = ViewAnimationUtils.createCircularReveal(binding.activityUserBackgroundIV, binding.activityUserBackgroundIV.getWidth() / 2, 0, 0, binding.activityUserBackgroundIV.getWidth());
                     circularReveal.setInterpolator(new AccelerateInterpolator(1.5f));
                     circularReveal.setDuration(500);
                     circularReveal.start();
@@ -135,12 +110,12 @@ public class UserActivity extends BaseActivity implements UserContract.View, Rec
 
     @Override
     public void showLoading() {
-        addProgressLayout(this, parent);
+        addProgressLayout(this, binding.parent);
     }
 
     @Override
     public void hideLoading() {
-        removeProgressLayout(parent);
+        removeProgressLayout(binding.parent);
     }
 
     @Override
@@ -149,27 +124,27 @@ public class UserActivity extends BaseActivity implements UserContract.View, Rec
         if (!TextUtils.isEmpty(user.getProfileImage().getLarge())) {
             Glide.with(this)
                     .load(user.getProfileImage().getLarge())
-                    .into(activityUserProfileIV);
+                    .into(binding.activityUserProfileIV);
         }
 
         if (!TextUtils.isEmpty(user.getProfileImage().getLarge())) {
             Glide.with(this)
                     .load(user.getProfileImage().getLarge())
-                    .bitmapTransform(new BlurTransformation(this, 15))
-                    .into(activityUserBackgroundIV);
+                    .transform(new BlurTransformation(this, 15))
+                    .into(binding.activityUserBackgroundIV);
         }
 
         beginEnterTransition();
 
-        activityUserCollapsingToolbar.setTitleEnabled(true);
-        activityUserCollapsingToolbar.setExpandedTitleColor(Color.TRANSPARENT);
-        activityUserCollapsingToolbar.setCollapsedTitleTextColor(Color.WHITE);
-        activityUserCollapsingToolbar.setTitle(TextUtils.isEmpty(user.getName()) ? "" : user.getName());
+        binding.activityUserCollapsingToolbar.setTitleEnabled(true);
+        binding.activityUserCollapsingToolbar.setExpandedTitleColor(Color.TRANSPARENT);
+        binding.activityUserCollapsingToolbar.setCollapsedTitleTextColor(Color.WHITE);
+        binding.activityUserCollapsingToolbar.setTitle(TextUtils.isEmpty(user.getName()) ? "" : user.getName());
 
-        activityUserNameTV.setText(TextUtils.isEmpty(user.getName()) ? "" : user.getName());
-        activityUserBioTV.setText(TextUtils.isEmpty(user.getBio()) ? "" : user.getBio());
-        activityUsersFollowersTV.setText(user.getFollowersCount() + " Followers");
-        activityUsersFollowingTV.setText(user.getFollowingCount() + " Following");
+        binding.activityUserNameTV.setText(TextUtils.isEmpty(user.getName()) ? "" : user.getName());
+        binding.activityUserBioTV.setText(TextUtils.isEmpty(user.getBio()) ? "" : user.getBio());
+        binding.activityUsersFollowersTV.setText(user.getFollowersCount() + " Followers");
+        binding.activityUsersFollowingTV.setText(user.getFollowingCount() + " Following");
 
         userPresenter.loadPhotos(user.getUsername(), page, limit);
     }
@@ -192,7 +167,7 @@ public class UserActivity extends BaseActivity implements UserContract.View, Rec
 
     @Override
     public void showError(String s) {
-        showErrorSnackbar(parent, s);
+        showErrorSnackbar(binding.parent, s);
     }
 
     @Override
@@ -208,7 +183,7 @@ public class UserActivity extends BaseActivity implements UserContract.View, Rec
     @Override
     public void setToolbar() {
 
-        setSupportActionBar(activityUserToolbar);
+        setSupportActionBar(binding.activityUserToolbar);
         ActionBar actionBar = getSupportActionBar();
         if (actionBar != null) {
             actionBar.setDisplayShowTitleEnabled(false);

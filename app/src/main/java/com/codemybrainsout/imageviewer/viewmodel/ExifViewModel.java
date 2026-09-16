@@ -1,6 +1,6 @@
 package com.codemybrainsout.imageviewer.viewmodel;
 
-import android.databinding.BaseObservable;
+import androidx.databinding.BaseObservable;
 import android.text.TextUtils;
 
 import com.codemybrainsout.imageviewer.model.Exif;

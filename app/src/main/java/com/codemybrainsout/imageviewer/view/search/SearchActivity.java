@@ -3,13 +3,15 @@ package com.codemybrainsout.imageviewer.view.search;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
-import android.support.v4.widget.SwipeRefreshLayout;
-import android.support.v7.widget.RecyclerView;
-import android.support.v7.widget.StaggeredGridLayoutManager;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.StaggeredGridLayoutManager;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
 import com.codemybrainsout.imageviewer.R;
+import com.codemybrainsout.imageviewer.databinding.ActivitySearchBinding;
 import com.codemybrainsout.imageviewer.listener.EndlessRecyclerViewScrollListener;
 import com.codemybrainsout.imageviewer.listener.RecyclerViewItemClickListener;
 import com.codemybrainsout.imageviewer.model.BaseModel;
@@ -25,22 +27,11 @@ import java.util.List;
 
 import javax.inject.Inject;
 
-import butterknife.BindView;
-import butterknife.ButterKnife;
 import timber.log.Timber;
 
 public class SearchActivity extends BaseActivity implements SearchContract.View, MaterialSearchBar.OnSearchActionListener, RecyclerViewItemClickListener, SwipeRefreshLayout.OnRefreshListener {
 
-    @BindView(R.id.activity_search_bar)
-    MaterialSearchBar activitySearchBar;
-    @BindView(R.id.activity_search_swipe_refresh_layout)
-    SwipeRefreshLayout activitySearchSwipeRefreshLayout;
-    @BindView(R.id.activity_search_RV)
-    RecyclerView activitySearchRV;
-    @BindView(R.id.activity_search_RL)
-    RelativeLayout activitySearchRL;
-    @BindView(R.id.parent)
-    LinearLayout parent;
+    private ActivitySearchBinding binding;
 
     @Inject
     public SearchPresenter searchPresenter;
@@ -61,8 +52,8 @@ public class SearchActivity extends BaseActivity implements SearchContract.View,
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_search);
-        ButterKnife.bind(this);
+        binding = ActivitySearchBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
 
         SearchComponent searchComponent = DaggerSearchComponent.builder()
                 .appComponent(getAppComponent())
@@ -70,26 +61,26 @@ public class SearchActivity extends BaseActivity implements SearchContract.View,
                 .build();
         searchComponent.inject(this);
 
-        activitySearchSwipeRefreshLayout.setEnabled(false);
-        activitySearchSwipeRefreshLayout.setOnRefreshListener(this);
+        binding.activitySearchSwipeRefreshLayout.setEnabled(false);
+        binding.activitySearchSwipeRefreshLayout.setOnRefreshListener(this);
         multiViewAdapter.setRecyclerViewItemClickListener(this);
         StaggeredGridLayoutManager staggeredGridLayoutManager = new StaggeredGridLayoutManager(2, 1);
-        activitySearchRV.setLayoutManager(staggeredGridLayoutManager);
-        activitySearchRV.setAdapter(multiViewAdapter);
-        activitySearchRV.addOnScrollListener(new EndlessRecyclerViewScrollListener(staggeredGridLayoutManager) {
+        binding.activitySearchRV.setLayoutManager(staggeredGridLayoutManager);
+        binding.activitySearchRV.setAdapter(multiViewAdapter);
+        binding.activitySearchRV.addOnScrollListener(new EndlessRecyclerViewScrollListener(staggeredGridLayoutManager) {
             @Override
             public void onLoadMore(int page, int totalItemsCount, RecyclerView view) {
                 searchPresenter.searchMorePhotos(query, page, limit);
             }
         });
 
-        activitySearchBar.setSpeechMode(false);
-        activitySearchBar.setNavButtonEnabled(true);
-        activitySearchBar.setNavigationIcon(R.drawable.ic_arrow_back);
-        activitySearchBar.setOnSearchActionListener(this);
+        binding.activitySearchBar.setSpeechMode(false);
+        binding.activitySearchBar.setNavButtonEnabled(true);
+        binding.activitySearchBar.setArrowIcon(R.drawable.ic_arrow_back);
+        binding.activitySearchBar.setOnSearchActionListener(this);
         lastSearches = loadSearchSuggestionFromDisk();
-        activitySearchBar.setLastSuggestions(lastSearches);
-        activitySearchBar.performClick();
+        binding.activitySearchBar.setLastSuggestions(lastSearches);
+        binding.activitySearchBar.performClick();
     }
 
     private List<String> loadSearchSuggestionFromDisk() {
@@ -104,7 +95,7 @@ public class SearchActivity extends BaseActivity implements SearchContract.View,
     protected void onDestroy() {
         super.onDestroy();
         //save last queries to disk
-        saveSearchSuggestionToDisk(activitySearchBar.getLastSuggestions());
+        saveSearchSuggestionToDisk(binding.activitySearchBar.getLastSuggestions());
     }
 
     @Override
@@ -114,13 +105,13 @@ public class SearchActivity extends BaseActivity implements SearchContract.View,
 
     @Override
     public void showLoading() {
-        activitySearchSwipeRefreshLayout.setRefreshing(true);
+        binding.activitySearchSwipeRefreshLayout.setRefreshing(true);
     }
 
     @Override
     public void hideLoading() {
-        if (activitySearchSwipeRefreshLayout.isRefreshing()) {
-            activitySearchSwipeRefreshLayout.setRefreshing(false);
+        if (binding.activitySearchSwipeRefreshLayout.isRefreshing()) {
+            binding.activitySearchSwipeRefreshLayout.setRefreshing(false);
         }
     }
 
@@ -139,7 +130,7 @@ public class SearchActivity extends BaseActivity implements SearchContract.View,
     public void refreshPhotos(List<Photo> list) {
 
         if (list.size() > 0) {
-            activitySearchSwipeRefreshLayout.setEnabled(true);
+            binding.activitySearchSwipeRefreshLayout.setEnabled(true);
         }
 
         multiViewAdapter.setPhotos(list);
@@ -152,7 +143,7 @@ public class SearchActivity extends BaseActivity implements SearchContract.View,
 
     @Override
     public void showError(String s) {
-        showErrorSnackbar(parent, s);
+        showErrorSnackbar(binding.parent, s);
     }
 
     @Override

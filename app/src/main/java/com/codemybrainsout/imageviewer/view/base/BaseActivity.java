@@ -2,11 +2,11 @@ package com.codemybrainsout.imageviewer.view.base;
 
 import android.content.Context;
 import android.os.Bundle;
-import android.support.annotation.Nullable;
-import android.support.annotation.StringRes;
-import android.support.design.widget.Snackbar;
-import android.support.v4.content.ContextCompat;
-import android.support.v7.app.AppCompatActivity;
+import androidx.annotation.Nullable;
+import androidx.annotation.StringRes;
+import com.google.android.material.snackbar.Snackbar;
+import androidx.core.content.ContextCompat;
+import androidx.appcompat.app.AppCompatActivity;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -17,9 +17,7 @@ import com.codemybrainsout.imageviewer.app.ResplashApplication;
 import com.codemybrainsout.imageviewer.dagger.component.AppComponent;
 import com.codemybrainsout.imageviewer.utility.NetworkUtils;
 
-import butterknife.ButterKnife;
-import butterknife.Unbinder;
-import uk.co.chrisjenx.calligraphy.CalligraphyContextWrapper;
+import io.github.inflationx.viewpump.ViewPumpContextWrapper;
 
 /**
  * Created by ahulr on 06-06-2017.
@@ -39,14 +37,14 @@ public abstract class BaseActivity extends AppCompatActivity {
 
     @Override
     protected void attachBaseContext(Context newBase) {
-        super.attachBaseContext(CalligraphyContextWrapper.wrap(newBase));
+        super.attachBaseContext(ViewPumpContextWrapper.wrap(newBase));
     }
 
     protected void showErrorSnackbar(View view, @StringRes int strId) {
         Snackbar snackbar = Snackbar.make(view, strId, Snackbar.LENGTH_LONG);
         View snackbarView = snackbar.getView();
         snackbarView.setBackgroundColor(ContextCompat.getColor(this, R.color.cardBackground));
-        TextView tv = (TextView) snackbarView.findViewById(android.support.design.R.id.snackbar_text);
+        TextView tv = (TextView) snackbarView.findViewById(com.google.android.material.R.id.snackbar_text);
         tv.setTextColor(ContextCompat.getColor(this, R.color.white));
         snackbar.show();
     }
@@ -58,7 +56,7 @@ public abstract class BaseActivity extends AppCompatActivity {
         final Snackbar snackbar = Snackbar.make(view, s, Snackbar.LENGTH_INDEFINITE);
         View snackbarView = snackbar.getView();
         snackbarView.setBackgroundColor(ContextCompat.getColor(this, R.color.cardBackground));
-        TextView tv = (TextView) snackbarView.findViewById(android.support.design.R.id.snackbar_text);
+        TextView tv = (TextView) snackbarView.findViewById(com.google.android.material.R.id.snackbar_text);
         tv.setTextColor(ContextCompat.getColor(this, R.color.white));
         snackbar.setAction("OK", new View.OnClickListener() {
             @Override

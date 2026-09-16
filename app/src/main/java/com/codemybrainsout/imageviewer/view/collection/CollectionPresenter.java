@@ -38,7 +38,7 @@ public class CollectionPresenter implements CollectionContract.Presenter {
     public void loadCollections(int page, int limit) {
 
         mView.showLoading();
-        mCollectionService.getFeaturedCollections(page, limit)
+        mCollectionService.getCollections(page, limit)
                 .subscribeOn(Schedulers.newThread())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(new Observer<List<Collection>>() {
@@ -69,7 +69,7 @@ public class CollectionPresenter implements CollectionContract.Presenter {
 
     @Override
     public void loadMoreCollections(int page, int limit) {
-        mCollectionService.getFeaturedCollections(page, limit)
+        mCollectionService.getCollections(page, limit)
                 .subscribeOn(Schedulers.newThread())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(new Observer<List<Collection>>() {

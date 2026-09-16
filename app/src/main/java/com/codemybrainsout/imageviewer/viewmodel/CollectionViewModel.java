@@ -2,10 +2,10 @@ package com.codemybrainsout.imageviewer.viewmodel;
 
 import android.content.Context;
 import android.content.Intent;
-import android.databinding.BaseObservable;
-import android.databinding.BindingAdapter;
+import androidx.databinding.BaseObservable;
+import androidx.databinding.BindingAdapter;
 import android.graphics.Color;
-import android.support.v4.content.ContextCompat;
+import androidx.core.content.ContextCompat;
 import android.text.TextUtils;
 import android.view.View;
 import android.widget.ImageView;
@@ -40,14 +40,23 @@ public class CollectionViewModel extends BaseObservable {
     }
 
     public int getColor() {
-        return TextUtils.isEmpty(collection.getCoverPhoto().getColor()) ? ContextCompat.getColor(context, R.color.grey) : Color.parseColor(collection.getCoverPhoto().getColor());
+        if (collection.getCoverPhoto() == null || TextUtils.isEmpty(collection.getCoverPhoto().getColor())) {
+            return ContextCompat.getColor(context, R.color.grey);
+        }
+        return Color.parseColor(collection.getCoverPhoto().getColor());
     }
 
     public String getUser() {
+        if (collection.getUser() == null) {
+            return "";
+        }
         return TextUtils.isEmpty(collection.getUser().getName()) ? "" : collection.getUser().getName();
     }
 
     public String getUsername() {
+        if (collection.getUser() == null) {
+            return "";
+        }
         return TextUtils.isEmpty(collection.getUser().getUsername()) ? "" : "@" + collection.getUser().getUsername();
     }
 
@@ -60,6 +69,9 @@ public class CollectionViewModel extends BaseObservable {
     }
 
     public String getImageUrl() {
+        if (collection.getCoverPhoto() == null || collection.getCoverPhoto().getUrls() == null) {
+            return "";
+        }
         return TextUtils.isEmpty(collection.getCoverPhoto().getUrls().getRegular()) ? "" : collection.getCoverPhoto().getUrls().getRegular();
     }
 
@@ -76,10 +88,13 @@ public class CollectionViewModel extends BaseObservable {
     }
 
     public String getUserImageUrl() {
+        if (collection.getUser() == null || collection.getUser().getProfileImage() == null) {
+            return "";
+        }
         return TextUtils.isEmpty(collection.getUser().getProfileImage().getMedium()) ? "" : collection.getUser().getProfileImage().getMedium();
     }
 
-    @BindingAdapter({"bind:userImageUrl"})
+    @BindingAdapter("userImageUrl")
     public static void loadUserImage(ImageView view, String userImageUrl) {
         if (!TextUtils.isEmpty(userImageUrl)) {
             Glide.with(view.getContext())

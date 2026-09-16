@@ -1,9 +1,9 @@
 package com.codemybrainsout.imageviewer.custom;
 
 import android.content.Context;
-import android.databinding.DataBindingUtil;
+import androidx.databinding.DataBindingUtil;
 import android.os.Bundle;
-import android.support.v7.app.AppCompatDialog;
+import androidx.appcompat.app.AppCompatDialog;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.widget.TextView;
@@ -13,7 +13,6 @@ import com.codemybrainsout.imageviewer.databinding.LayoutExifBinding;
 import com.codemybrainsout.imageviewer.model.Exif;
 import com.codemybrainsout.imageviewer.viewmodel.ExifViewModel;
 
-import butterknife.BindView;
 
 /**
  * Created by ahulr on 11-06-2017.

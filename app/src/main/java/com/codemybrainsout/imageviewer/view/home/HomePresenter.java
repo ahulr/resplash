@@ -67,7 +67,7 @@ public class HomePresenter implements HomeContract.Presenter {
 
     @Override
     public void loadCollections(int limit) {
-        collectionService.getFeaturedCollections(page, limit)
+        collectionService.getCollections(page, limit)
                 .subscribeOn(Schedulers.newThread())
                 .observeOn(AndroidSchedulers.mainThread())
                 .subscribe(new Observer<List<Collection>>() {
