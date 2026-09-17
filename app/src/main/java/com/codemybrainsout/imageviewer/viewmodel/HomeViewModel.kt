@@ -55,6 +55,10 @@ class HomeViewModel @Inject constructor(
             }
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    init {
+        loadPhotos()
+    }
+
     fun loadPhotos(limit: Int = LIMIT, orderBy: String = ORDER_BY) {
         launchSafely(loading = true) {
             _photos.value = photoService.getPhotos(PAGE, limit, orderBy)
