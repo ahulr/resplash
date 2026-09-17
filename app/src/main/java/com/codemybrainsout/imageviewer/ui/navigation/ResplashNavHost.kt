@@ -17,13 +17,13 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import com.codemybrainsout.imageviewer.ui.screens.collection.CollectionScreen
 import com.codemybrainsout.imageviewer.ui.screens.detail.DetailScreen
 import com.codemybrainsout.imageviewer.ui.screens.photo.PhotoScreen
 import com.codemybrainsout.imageviewer.ui.screens.search.SearchScreen
 import com.codemybrainsout.imageviewer.ui.screens.singlecollection.SingleCollectionScreen
 import com.codemybrainsout.imageviewer.ui.screens.user.UserScreen
 import com.codemybrainsout.imageviewer.ui.theme.WindowBackground
-import com.codemybrainsout.imageviewer.view.collection.CollectionActivity
 import com.codemybrainsout.imageviewer.view.home.HomeActivity
 
 @Composable
@@ -33,7 +33,19 @@ fun ResplashNavHost(navController: NavHostController = rememberNavController()) 
             LegacyScreen { context -> Intent(context, HomeActivity::class.java) }
         }
         composable<CollectionsRoute> {
-            LegacyScreen { context -> Intent(context, CollectionActivity::class.java) }
+            CollectionScreen(
+                onBackClick = { navController.popBackStack() },
+                onCollectionClick = { collection ->
+                    collection.id?.let { id ->
+                        navController.navigate(
+                            SingleCollectionRoute(id, collection.title.orEmpty())
+                        )
+                    }
+                },
+                onUserClick = { user ->
+                    user.username?.let { navController.navigate(UserRoute(it)) }
+                }
+            )
         }
         composable<PhotoRoute> {
             PhotoScreen(

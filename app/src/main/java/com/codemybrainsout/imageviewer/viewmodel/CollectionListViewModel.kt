@@ -26,10 +26,17 @@ class CollectionListViewModel @Inject constructor(
     private val _collections = MutableStateFlow<List<Collection>>(emptyList())
     val collections: StateFlow<List<Collection>> = _collections.asStateFlow()
 
+    private val _isFetchingMore = MutableStateFlow(false)
+    val isFetchingMore: StateFlow<Boolean> = _isFetchingMore.asStateFlow()
+
     private val _events = MutableSharedFlow<CollectionListEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<CollectionListEvent> = _events.asSharedFlow()
 
     private var page = 1
+
+    init {
+        loadCollections()
+    }
 
     fun loadCollections(limit: Int = LIMIT) {
         page = 1
@@ -39,11 +46,17 @@ class CollectionListViewModel @Inject constructor(
     }
 
     fun loadMoreCollections(limit: Int = LIMIT) {
+        if (_isFetchingMore.value) return
         launchSafely {
-            val nextPage = page + 1
-            val more = collectionService.getCollections(nextPage, limit)
-            page = nextPage
-            _collections.value = _collections.value + more
+            try {
+                _isFetchingMore.value = true
+                val nextPage = page + 1
+                val more = collectionService.getCollections(nextPage, limit)
+                page = nextPage
+                _collections.value = _collections.value + more
+            } finally {
+                _isFetchingMore.value = false
+            }
         }
     }
 
