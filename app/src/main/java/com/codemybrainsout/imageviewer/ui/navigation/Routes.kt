@@ -21,4 +21,4 @@ data object PhotoRoute
 data object SearchRoute
 
 @Serializable
-data class SingleCollectionRoute(val collectionId: String)
+data class SingleCollectionRoute(val collectionId: String, val title: String = "")

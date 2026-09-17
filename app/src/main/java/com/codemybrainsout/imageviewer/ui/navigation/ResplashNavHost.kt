@@ -16,7 +16,9 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
 import com.codemybrainsout.imageviewer.ui.screens.detail.DetailScreen
+import com.codemybrainsout.imageviewer.ui.screens.singlecollection.SingleCollectionScreen
 import com.codemybrainsout.imageviewer.ui.screens.user.UserScreen
 import com.codemybrainsout.imageviewer.ui.theme.WindowBackground
 import com.codemybrainsout.imageviewer.view.collection.CollectionActivity
@@ -55,8 +57,18 @@ fun ResplashNavHost(navController: NavHostController = rememberNavController()) 
                 }
             )
         }
-        composable<SingleCollectionRoute> {
-            PlaceholderScreen()
+        composable<SingleCollectionRoute> { backStackEntry ->
+            val route = backStackEntry.toRoute<SingleCollectionRoute>()
+            SingleCollectionScreen(
+                title = route.title,
+                onBackClick = { navController.popBackStack() },
+                onPhotoClick = { photo ->
+                    photo.id?.let { navController.navigate(DetailRoute(it)) }
+                },
+                onUserClick = { user ->
+                    user.username?.let { navController.navigate(UserRoute(it)) }
+                }
+            )
         }
     }
 }

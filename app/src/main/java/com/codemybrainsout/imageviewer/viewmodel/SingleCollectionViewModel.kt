@@ -28,6 +28,7 @@ class SingleCollectionViewModel @Inject constructor(
 ) : BaseViewModel() {
 
     val collection: Collection? = savedStateHandle[EXTRA_COLLECTION]
+    private val collectionId: String? = collection?.id ?: savedStateHandle.get<String>("collectionId")
 
     private val _photos = MutableStateFlow<List<Photo>>(emptyList())
     val photos: StateFlow<List<Photo>> = _photos.asStateFlow()
@@ -38,22 +39,22 @@ class SingleCollectionViewModel @Inject constructor(
     private var page = 1
 
     init {
-        collection?.let { loadPhotos() }
+        collectionId?.let { loadPhotos() }
     }
 
     fun loadPhotos(limit: Int = LIMIT) {
-        val collectionId = collection?.id ?: return
+        val id = collectionId ?: return
         page = 1
         launchSafely(loading = true) {
-            _photos.value = collectionService.getSingleCollection(collectionId, page, limit)
+            _photos.value = collectionService.getSingleCollection(id, page, limit)
         }
     }
 
     fun loadMorePhotos(limit: Int = LIMIT) {
-        val collectionId = collection?.id ?: return
+        val id = collectionId ?: return
         launchSafely(loading = true) {
             val nextPage = page + 1
-            val more = collectionService.getSingleCollection(collectionId, nextPage, limit)
+            val more = collectionService.getSingleCollection(id, nextPage, limit)
             page = nextPage
             _photos.value = _photos.value + more
         }
