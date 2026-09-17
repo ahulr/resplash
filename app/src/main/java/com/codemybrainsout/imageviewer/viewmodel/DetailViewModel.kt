@@ -35,6 +35,7 @@ class DetailViewModel @Inject constructor(
 ) : BaseViewModel() {
 
     private val photoArgument: Photo? = savedStateHandle[EXTRA_PHOTO]
+    private val photoRouteId: String? = savedStateHandle.get<String>("photoId")
 
     private val _photo = MutableStateFlow(photoArgument)
     val photo: StateFlow<Photo?> = _photo.asStateFlow()
@@ -43,11 +44,11 @@ class DetailViewModel @Inject constructor(
     val events: SharedFlow<DetailEvent> = _events.asSharedFlow()
 
     init {
-        photoArgument?.let { loadPhoto() }
+        val id = photoArgument?.id ?: photoRouteId
+        id?.let { loadPhoto(it) }
     }
 
-    fun loadPhoto() {
-        val id = photoArgument?.id ?: return
+    fun loadPhoto(id: String) {
         launchSafely(loading = true) {
             _photo.value = photoService.getSinglePhoto(id)
         }
