@@ -25,6 +25,9 @@ class SearchViewModel @Inject constructor(
     private val _photos = MutableStateFlow<List<Photo>>(emptyList())
     val photos: StateFlow<List<Photo>> = _photos.asStateFlow()
 
+    private val _isFetchingMore = MutableStateFlow(false)
+    val isFetchingMore: StateFlow<Boolean> = _isFetchingMore.asStateFlow()
+
     private val _events = MutableSharedFlow<SearchEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<SearchEvent> = _events.asSharedFlow()
 
@@ -48,11 +51,17 @@ class SearchViewModel @Inject constructor(
 
     fun searchMorePhotos(limit: Int = LIMIT) {
         if (query.isEmpty()) return
+        if (_isFetchingMore.value) return
         launchSafely {
-            val nextPage = page + 1
-            val more = searchService.searchPhoto(query, nextPage, limit).results.orEmpty()
-            page = nextPage
-            _photos.value = _photos.value + more
+            try {
+                _isFetchingMore.value = true
+                val nextPage = page + 1
+                val more = searchService.searchPhoto(query, nextPage, limit).results.orEmpty()
+                page = nextPage
+                _photos.value = _photos.value + more
+            } finally {
+                _isFetchingMore.value = false
+            }
         }
     }
 
