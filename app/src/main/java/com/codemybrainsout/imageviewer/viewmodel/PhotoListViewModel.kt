@@ -26,10 +26,17 @@ class PhotoListViewModel @Inject constructor(
     private val _photos = MutableStateFlow<List<Photo>>(emptyList())
     val photos: StateFlow<List<Photo>> = _photos.asStateFlow()
 
+    private val _isFetchingMore = MutableStateFlow(false)
+    val isFetchingMore: StateFlow<Boolean> = _isFetchingMore.asStateFlow()
+
     private val _events = MutableSharedFlow<PhotoListEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<PhotoListEvent> = _events.asSharedFlow()
 
     private var page = 1
+
+    init {
+        loadPhotos()
+    }
 
     fun loadPhotos(limit: Int = LIMIT, orderBy: String = ORDER_BY) {
         page = 1
@@ -39,11 +46,17 @@ class PhotoListViewModel @Inject constructor(
     }
 
     fun loadMorePhotos(limit: Int = LIMIT, orderBy: String = ORDER_BY) {
+        if (_isFetchingMore.value) return
         launchSafely {
-            val nextPage = page + 1
-            val more = photoService.getPhotos(nextPage, limit, orderBy)
-            page = nextPage
-            _photos.value = _photos.value + more
+            try {
+                _isFetchingMore.value = true
+                val nextPage = page + 1
+                val more = photoService.getPhotos(nextPage, limit, orderBy)
+                page = nextPage
+                _photos.value = _photos.value + more
+            } finally {
+                _isFetchingMore.value = false
+            }
         }
     }
 
