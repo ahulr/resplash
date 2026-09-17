@@ -1,0 +1,78 @@
+package com.codemybrainsout.imageviewer.ui.navigation
+
+import android.content.Context
+import android.content.Intent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import com.codemybrainsout.imageviewer.ui.theme.WindowBackground
+import com.codemybrainsout.imageviewer.view.collection.CollectionActivity
+import com.codemybrainsout.imageviewer.view.home.HomeActivity
+import com.codemybrainsout.imageviewer.view.photo.PhotoActivity
+import com.codemybrainsout.imageviewer.view.search.SearchActivity
+
+@Composable
+fun ResplashNavHost(navController: NavHostController = rememberNavController()) {
+    NavHost(navController = navController, startDestination = HomeRoute) {
+        composable<HomeRoute> {
+            LegacyScreen { context -> Intent(context, HomeActivity::class.java) }
+        }
+        composable<CollectionsRoute> {
+            LegacyScreen { context -> Intent(context, CollectionActivity::class.java) }
+        }
+        composable<PhotoRoute> {
+            LegacyScreen { context -> Intent(context, PhotoActivity::class.java) }
+        }
+        composable<SearchRoute> {
+            LegacyScreen { context -> Intent(context, SearchActivity::class.java) }
+        }
+        composable<DetailRoute> {
+            PlaceholderScreen()
+        }
+        composable<UserRoute> {
+            PlaceholderScreen()
+        }
+        composable<SingleCollectionRoute> {
+            PlaceholderScreen()
+        }
+    }
+}
+
+@Composable
+private fun LegacyScreen(launch: (Context) -> Intent) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val launchLegacy = {
+            context.startActivity(launch(context))
+            Unit
+        }
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                launchLegacy()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+            launchLegacy()
+        }
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    Box(modifier = Modifier.fillMaxSize().background(WindowBackground))
+}
+
+@Composable
+private fun PlaceholderScreen() {
+    Box(modifier = Modifier.fillMaxSize().background(WindowBackground))
+}
