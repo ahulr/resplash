@@ -17,12 +17,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.codemybrainsout.imageviewer.ui.screens.detail.DetailScreen
+import com.codemybrainsout.imageviewer.ui.screens.user.UserScreen
 import com.codemybrainsout.imageviewer.ui.theme.WindowBackground
 import com.codemybrainsout.imageviewer.view.collection.CollectionActivity
 import com.codemybrainsout.imageviewer.view.home.HomeActivity
 import com.codemybrainsout.imageviewer.view.photo.PhotoActivity
 import com.codemybrainsout.imageviewer.view.search.SearchActivity
-import com.codemybrainsout.imageviewer.view.user.UserActivity
 
 @Composable
 fun ResplashNavHost(navController: NavHostController = rememberNavController()) {
@@ -40,16 +40,20 @@ fun ResplashNavHost(navController: NavHostController = rememberNavController()) 
             LegacyScreen { context -> Intent(context, SearchActivity::class.java) }
         }
         composable<DetailRoute> {
-            val context = LocalContext.current
             DetailScreen(
                 onBackClick = { navController.popBackStack() },
                 onUserClick = { user ->
-                    context.startActivity(UserActivity.getUserActivityIntent(context, user))
+                    user.username?.let { navController.navigate(UserRoute(it)) }
                 }
             )
         }
         composable<UserRoute> {
-            PlaceholderScreen()
+            UserScreen(
+                onBackClick = { navController.popBackStack() },
+                onPhotoClick = { photo ->
+                    photo.id?.let { navController.navigate(DetailRoute(it)) }
+                }
+            )
         }
         composable<SingleCollectionRoute> {
             PlaceholderScreen()

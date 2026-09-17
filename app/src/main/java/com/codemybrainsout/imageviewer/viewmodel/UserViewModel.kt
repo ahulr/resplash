@@ -26,12 +26,16 @@ class UserViewModel @Inject constructor(
 ) : BaseViewModel() {
 
     private val username: String? = savedStateHandle.get<User>(EXTRA_USER)?.username
+        ?: savedStateHandle.get<String>("username")
 
     private val _user = MutableStateFlow<User?>(null)
     val user: StateFlow<User?> = _user.asStateFlow()
 
     private val _photos = MutableStateFlow<List<Photo>>(emptyList())
     val photos: StateFlow<List<Photo>> = _photos.asStateFlow()
+
+    private val _isFetchingMore = MutableStateFlow(false)
+    val isFetchingMore: StateFlow<Boolean> = _isFetchingMore.asStateFlow()
 
     private val _events = MutableSharedFlow<UserEvent>(extraBufferCapacity = 8)
     val events: SharedFlow<UserEvent> = _events.asSharedFlow()
@@ -58,11 +62,17 @@ class UserViewModel @Inject constructor(
 
     fun loadMorePhotos(limit: Int = LIMIT) {
         val currentUsername = username ?: return
+        if (_isFetchingMore.value) return
         launchSafely {
-            val nextPage = page + 1
-            val more = userService.getUserPhotos(currentUsername, nextPage, limit)
-            page = nextPage
-            _photos.value = _photos.value + more
+            try {
+                _isFetchingMore.value = true
+                val nextPage = page + 1
+                val more = userService.getUserPhotos(currentUsername, nextPage, limit)
+                page = nextPage
+                _photos.value = _photos.value + more
+            } finally {
+                _isFetchingMore.value = false
+            }
         }
     }
 
