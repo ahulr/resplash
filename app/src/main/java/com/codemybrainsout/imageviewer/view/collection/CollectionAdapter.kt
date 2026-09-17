@@ -8,9 +8,8 @@ import android.view.animation.DecelerateInterpolator
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
-import androidx.databinding.DataBindingUtil
 
-import com.codemybrainsout.imageviewer.R
+import com.bumptech.glide.Glide
 import com.codemybrainsout.imageviewer.databinding.ItemCollectionBinding
 import com.codemybrainsout.imageviewer.item.CollectionItemViewModel
 import com.codemybrainsout.imageviewer.listener.RecyclerViewItemClickListener
@@ -30,22 +29,40 @@ class CollectionAdapter @Inject constructor(
     var recyclerViewItemClickListener: RecyclerViewItemClickListener? = null
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): BindingHolder {
-        val collectionBinding = DataBindingUtil.inflate<ItemCollectionBinding>(
+        val collectionBinding = ItemCollectionBinding.inflate(
             LayoutInflater.from(parent.context),
-            R.layout.item_collection,
             parent,
             false
         )
         return BindingHolder(collectionBinding)
     }
 
-    // Used Data binding to set values directly to the view item
     override fun onBindViewHolder(holder: BindingHolder, position: Int) {
         runEnterAnimation(holder.itemView, position)
         val collectionBinding = holder.binding
         val collectionViewModel = CollectionItemViewModel(mContext, getItem(position))
         collectionViewModel.recyclerViewItemClickListener = recyclerViewItemClickListener
-        collectionBinding.viewModel = collectionViewModel
+
+        collectionBinding.itemCollectionLL.setOnClickListener { collectionViewModel.onCollectionClick() }
+        collectionBinding.itemCollectionUserRL.setOnClickListener { collectionViewModel.onUserClick() }
+
+        collectionBinding.itemCollectionUserTV.text = collectionViewModel.user
+        collectionBinding.itemCollectionUsernameTV.text = collectionViewModel.username
+        collectionBinding.itemCollectionTitleTV.text = collectionViewModel.title
+        collectionBinding.itemCollectionDescriptionTV.text = collectionViewModel.description
+
+        collectionBinding.itemCollectionIV.setBackgroundColor(collectionViewModel.color)
+        if (!collectionViewModel.imageUrl.isNullOrEmpty()) {
+            Glide.with(mContext)
+                .load(collectionViewModel.imageUrl)
+                .into(collectionBinding.itemCollectionIV)
+        }
+
+        if (!collectionViewModel.userImageUrl.isNullOrEmpty()) {
+            Glide.with(mContext)
+                .load(collectionViewModel.userImageUrl)
+                .into(collectionBinding.itemCollectionUserIV)
+        }
     }
 
     private fun runEnterAnimation(view: android.view.View, position: Int) {

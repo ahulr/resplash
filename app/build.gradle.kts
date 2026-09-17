@@ -4,7 +4,6 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.serialization")
-    id("org.jetbrains.kotlin.kapt")
     id("com.google.devtools.ksp")
     id("com.google.dagger.hilt.android")
     id("com.google.android.libraries.mapsplatform.secrets-gradle-plugin")
@@ -46,7 +45,6 @@ android {
 
     buildFeatures {
         buildConfig = true
-        dataBinding = true
         viewBinding = true
     }
 }
@@ -110,9 +108,6 @@ dependencies {
 
     // Hilt symbol processing (KSP)
     ksp("com.google.dagger:hilt-compiler:2.56.2")
-
-    // kapt stays applied for data binding: AGP wires the data binding
-    // processor into kapt, which is how Kotlin @BindingAdapters are discovered.
 }
 
 kotlin {

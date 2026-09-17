@@ -2,19 +2,14 @@ package com.codemybrainsout.imageviewer.custom
 
 import android.content.Context
 import android.os.Bundle
-import android.view.LayoutInflater
 
 import androidx.appcompat.app.AppCompatDialog
-import androidx.databinding.DataBindingUtil
 
 import com.codemybrainsout.imageviewer.R
 import com.codemybrainsout.imageviewer.databinding.LayoutExifBinding
 import com.codemybrainsout.imageviewer.item.ExifItemViewModel
 import com.codemybrainsout.imageviewer.model.Exif
 
-/**
- * Created by ahulr on 11-06-2017.
- */
 class ExifDialog(context: Context, private val exif: Exif) : AppCompatDialog(context, R.style.DialogTheme) {
 
     init {
@@ -24,15 +19,18 @@ class ExifDialog(context: Context, private val exif: Exif) : AppCompatDialog(con
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        //Data binding to set exif data directly to the UI
-        val exifBinding = DataBindingUtil.inflate<LayoutExifBinding>(
-            LayoutInflater.from(context),
-            R.layout.layout_exif,
-            null,
-            false
-        )
+        val exifViewModel = ExifItemViewModel(exif)
+        val exifBinding = LayoutExifBinding.inflate(layoutInflater)
         setContentView(exifBinding.root)
-        exifBinding.exif = ExifItemViewModel(exif)
+
+        exifBinding.layoutExifMakeTV.text = exifViewModel.make
+        exifBinding.layoutExifModelTV.text = exifViewModel.model
+        exifBinding.layoutExifFocalTV.text = exifViewModel.focal
+        exifBinding.layoutExifApertureTV.text = exifViewModel.aperture
+        exifBinding.layoutExifExposureTV.text = exifViewModel.exposure
+        exifBinding.layoutExifIsoTV.text = exifViewModel.iso
+        exifBinding.layoutExifLikesTV.text = exifViewModel.likes
+        exifBinding.layoutExifDownloadsTV.text = exifViewModel.downloads
 
         exifBinding.layoutExifLL.setOnClickListener { dismiss() }
     }

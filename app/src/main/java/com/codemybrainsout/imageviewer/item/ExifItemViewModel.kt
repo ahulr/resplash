@@ -1,16 +1,8 @@
 package com.codemybrainsout.imageviewer.item
 
-import androidx.databinding.BaseObservable
-
 import com.codemybrainsout.imageviewer.model.Exif
 
-/**
- *
- * Viewmodel required for binding exif data to layout_exif.xml
- *
- * Created by ahulr on 11-06-2017.
- */
-class ExifItemViewModel(private val exif: Exif) : BaseObservable() {
+class ExifItemViewModel(private val exif: Exif) {
 
     val make: String
         get() = if (exif.make.isNullOrEmpty()) "NA" else exif.make
