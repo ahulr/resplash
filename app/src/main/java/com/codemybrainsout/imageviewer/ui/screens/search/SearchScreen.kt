@@ -33,7 +33,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.shadow
@@ -49,17 +48,15 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 
 import com.codemybrainsout.imageviewer.R
 import com.codemybrainsout.imageviewer.model.Photo
 import com.codemybrainsout.imageviewer.model.Urls
+import com.codemybrainsout.imageviewer.ui.components.EndlessScrollEffect
+import com.codemybrainsout.imageviewer.ui.components.ErrorSnackbarEffect
 import com.codemybrainsout.imageviewer.ui.components.PhotoGridItem
 import com.codemybrainsout.imageviewer.ui.components.ResplashSnackbarHost
-import com.codemybrainsout.imageviewer.ui.components.showError
 import com.codemybrainsout.imageviewer.ui.theme.ColorWhite
 import com.codemybrainsout.imageviewer.ui.theme.IconTint
 import com.codemybrainsout.imageviewer.ui.theme.ResplashTheme
@@ -67,8 +64,6 @@ import com.codemybrainsout.imageviewer.ui.theme.TextColorDark
 import com.codemybrainsout.imageviewer.ui.theme.WindowBackground
 import com.codemybrainsout.imageviewer.utility.PrefHelper
 import com.codemybrainsout.imageviewer.viewmodel.SearchViewModel
-
-import kotlinx.coroutines.flow.distinctUntilChanged
 
 private const val SEARCH_KEY = "search"
 private const val MAX_SUGGESTIONS = 5
@@ -98,27 +93,14 @@ fun SearchScreen(
         keyboard?.show()
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(viewModel, lifecycleOwner) {
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            viewModel.error.collect { snackbarHostState.showError(it) }
-        }
-    }
+    ErrorSnackbarEffect(error = viewModel.error, snackbarHostState = snackbarHostState)
 
-    LaunchedEffect(gridState) {
-        snapshotFlow {
-            Triple(
-                isFetchingMore,
-                photos.size,
-                gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
-            )
-        }
-            .distinctUntilChanged()
-            .collect { (fetchingMore, count, last) ->
-                if (!fetchingMore && count > 0 && last >= count - 3) {
-                    viewModel.searchMorePhotos()
-                }
-            }
+    EndlessScrollEffect(
+        state = gridState,
+        isFetchingMore = isFetchingMore,
+        itemCount = photos.size
+    ) {
+        viewModel.searchMorePhotos()
     }
 
     fun search(text: String) {

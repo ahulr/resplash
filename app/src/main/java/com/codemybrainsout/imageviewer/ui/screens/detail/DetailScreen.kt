@@ -33,7 +33,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,10 +50,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.toColorInt
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 
 import coil3.compose.AsyncImage
@@ -67,8 +63,8 @@ import com.codemybrainsout.imageviewer.model.ProfileImage
 import com.codemybrainsout.imageviewer.model.Urls
 import com.codemybrainsout.imageviewer.model.User
 import com.codemybrainsout.imageviewer.service.FileDownloadService
+import com.codemybrainsout.imageviewer.ui.components.ErrorSnackbarEffect
 import com.codemybrainsout.imageviewer.ui.components.ResplashSnackbarHost
-import com.codemybrainsout.imageviewer.ui.components.showError
 import com.codemybrainsout.imageviewer.ui.components.showMessage
 import com.codemybrainsout.imageviewer.ui.components.ZoomableImage
 import com.codemybrainsout.imageviewer.ui.theme.ColorWhite
@@ -159,12 +155,7 @@ fun DetailScreen(
         }
     }
 
-    val lifecycleOwner = LocalLifecycleOwner.current
-    LaunchedEffect(viewModel, lifecycleOwner) {
-        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            viewModel.error.collect { snackbarHostState.showError(it) }
-        }
-    }
+    ErrorSnackbarEffect(error = viewModel.error, snackbarHostState = snackbarHostState)
 
     DetailContent(
         photo = photo,

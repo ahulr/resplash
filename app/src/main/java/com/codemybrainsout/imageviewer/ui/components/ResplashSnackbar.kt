@@ -5,9 +5,15 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.codemybrainsout.imageviewer.ui.theme.CardBackground
 import com.codemybrainsout.imageviewer.ui.theme.ColorWhite
+
+import kotlinx.coroutines.flow.SharedFlow
 
 @Composable
 fun ResplashSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modifier) {
@@ -19,6 +25,19 @@ fun ResplashSnackbarHost(hostState: SnackbarHostState, modifier: Modifier = Modi
             actionColor = ColorWhite,
             dismissActionContentColor = ColorWhite
         )
+    }
+}
+
+@Composable
+fun ErrorSnackbarEffect(
+    error: SharedFlow<String>,
+    snackbarHostState: SnackbarHostState
+) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(error, lifecycleOwner) {
+        lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            error.collect { snackbarHostState.showError(it) }
+        }
     }
 }
 
