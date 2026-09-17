@@ -10,11 +10,6 @@ import android.view.MenuItem
 import android.view.View
 
 import androidx.activity.viewModels
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-
-import kotlinx.coroutines.launch
 import androidx.localbroadcastmanager.content.LocalBroadcastManager
 
 import com.bumptech.glide.Glide
@@ -62,31 +57,19 @@ class DetailActivity : BaseActivity(), EasyPermissions.PermissionCallbacks {
     }
 
     private fun observeViewModel() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    detailViewModel.loading.collect { loading ->
-                        if (loading) showLoading() else hideLoading()
-                    }
-                }
-                launch {
-                    detailViewModel.photo.collect { photo ->
-                        photo?.let { showPhoto(it) }
-                    }
-                }
-                launch {
-                    detailViewModel.error.collect { error ->
-                        showErrorSnackbar(binding.parent, error)
-                    }
-                }
-                launch {
-                    detailViewModel.events.collect { event ->
-                        when (event) {
-                            is DetailEvent.OpenUser ->
-                                startActivity(UserActivity.getUserActivityIntent(this@DetailActivity, event.user))
-                        }
-                    }
-                }
+        detailViewModel.loading.collectWhenStarted { loading ->
+            if (loading) showLoading() else hideLoading()
+        }
+        detailViewModel.photo.collectWhenStarted { photo ->
+            photo?.let { showPhoto(it) }
+        }
+        detailViewModel.error.collectWhenStarted { error ->
+            showErrorSnackbar(binding.parent, error)
+        }
+        detailViewModel.events.collectWhenStarted { event ->
+            when (event) {
+                is DetailEvent.OpenUser ->
+                    startActivity(UserActivity.getUserActivityIntent(this, event.user))
             }
         }
     }

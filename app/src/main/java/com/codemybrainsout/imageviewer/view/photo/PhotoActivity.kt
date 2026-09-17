@@ -6,11 +6,6 @@ import android.os.Bundle
 import android.view.MenuItem
 
 import androidx.activity.viewModels
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-
-import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -67,34 +62,22 @@ class PhotoActivity : BaseActivity(), RecyclerViewItemClickListener, SwipeRefres
     }
 
     private fun observeViewModel() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    photoListViewModel.loading.collect { loading ->
-                        if (loading) showLoading() else hideLoading()
-                    }
-                }
-                launch {
-                    photoListViewModel.photos.collect { photos ->
-                        photoAdapter.submitList(photos)
-                    }
-                }
-                launch {
-                    photoListViewModel.error.collect { error ->
-                        showErrorSnackbar(binding.parent, error)
-                    }
-                }
-                launch {
-                    photoListViewModel.events.collect { event ->
-                        when (event) {
-                            is PhotoListEvent.OpenPhoto ->
-                                startActivity(DetailActivity.getDetailActivityIntent(this@PhotoActivity, event.photo))
+        photoListViewModel.loading.collectWhenStarted { loading ->
+            if (loading) showLoading() else hideLoading()
+        }
+        photoListViewModel.photos.collectWhenStarted { photos ->
+            photoAdapter.submitList(photos)
+        }
+        photoListViewModel.error.collectWhenStarted { error ->
+            showErrorSnackbar(binding.parent, error)
+        }
+        photoListViewModel.events.collectWhenStarted { event ->
+            when (event) {
+                is PhotoListEvent.OpenPhoto ->
+                    startActivity(DetailActivity.getDetailActivityIntent(this, event.photo))
 
-                            is PhotoListEvent.OpenUser ->
-                                startActivity(UserActivity.getUserActivityIntent(this@PhotoActivity, event.user))
-                        }
-                    }
-                }
+                is PhotoListEvent.OpenUser ->
+                    startActivity(UserActivity.getUserActivityIntent(this, event.user))
             }
         }
     }

@@ -3,13 +3,9 @@ package com.codemybrainsout.imageviewer.view.home
 import android.os.Bundle
 
 import androidx.activity.viewModels
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 
 import dagger.hilt.android.AndroidEntryPoint
-import kotlinx.coroutines.launch
 
 import com.codemybrainsout.imageviewer.databinding.ActivityHomeBinding
 import com.codemybrainsout.imageviewer.listener.FooterItemClickListener
@@ -58,40 +54,28 @@ class HomeActivity : BaseActivity(), RecyclerViewItemClickListener, FooterItemCl
     }
 
     private fun observeViewModel() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    homeViewModel.loading.collect { loading ->
-                        if (loading) showLoading() else hideLoading()
-                    }
-                }
-                launch {
-                    homeViewModel.items.collect { items ->
-                        multiViewAdapter.submitList(items)
-                    }
-                }
-                launch {
-                    homeViewModel.error.collect { error ->
-                        showErrorSnackbar(binding.parent, error)
-                    }
-                }
-                launch {
-                    homeViewModel.events.collect { event ->
-                        when (event) {
-                            is HomeEvent.OpenPhoto ->
-                                startActivity(DetailActivity.getDetailActivityIntent(this@HomeActivity, event.photo))
+        homeViewModel.loading.collectWhenStarted { loading ->
+            if (loading) showLoading() else hideLoading()
+        }
+        homeViewModel.items.collectWhenStarted { items ->
+            multiViewAdapter.submitList(items)
+        }
+        homeViewModel.error.collectWhenStarted { error ->
+            showErrorSnackbar(binding.parent, error)
+        }
+        homeViewModel.events.collectWhenStarted { event ->
+            when (event) {
+                is HomeEvent.OpenPhoto ->
+                    startActivity(DetailActivity.getDetailActivityIntent(this, event.photo))
 
-                            is HomeEvent.OpenCollection ->
-                                startActivity(SingleCollectionActivity.getSingleCollectionIntent(this@HomeActivity, event.collection))
+                is HomeEvent.OpenCollection ->
+                    startActivity(SingleCollectionActivity.getSingleCollectionIntent(this, event.collection))
 
-                            HomeEvent.OpenAllPhotos ->
-                                startActivity(PhotoActivity.getPhotoActivityIntent(this@HomeActivity))
+                HomeEvent.OpenAllPhotos ->
+                    startActivity(PhotoActivity.getPhotoActivityIntent(this))
 
-                            HomeEvent.OpenAllCollections ->
-                                startActivity(CollectionActivity.getCollectionActivityIntent(this@HomeActivity))
-                        }
-                    }
-                }
+                HomeEvent.OpenAllCollections ->
+                    startActivity(CollectionActivity.getCollectionActivityIntent(this))
             }
         }
     }

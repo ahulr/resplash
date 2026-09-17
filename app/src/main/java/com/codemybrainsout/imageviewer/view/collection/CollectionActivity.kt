@@ -6,11 +6,6 @@ import android.os.Bundle
 import android.view.MenuItem
 
 import androidx.activity.viewModels
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-
-import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -66,34 +61,22 @@ class CollectionActivity : BaseActivity(), RecyclerViewItemClickListener, SwipeR
     }
 
     private fun observeViewModel() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    collectionListViewModel.loading.collect { loading ->
-                        if (loading) showLoading() else hideLoading()
-                    }
-                }
-                launch {
-                    collectionListViewModel.collections.collect { collections ->
-                        collectionAdapter.submitList(collections)
-                    }
-                }
-                launch {
-                    collectionListViewModel.error.collect { error ->
-                        showErrorSnackbar(binding.parent, error)
-                    }
-                }
-                launch {
-                    collectionListViewModel.events.collect { event ->
-                        when (event) {
-                            is CollectionListEvent.OpenCollection ->
-                                startActivity(SingleCollectionActivity.getSingleCollectionIntent(this@CollectionActivity, event.collection))
+        collectionListViewModel.loading.collectWhenStarted { loading ->
+            if (loading) showLoading() else hideLoading()
+        }
+        collectionListViewModel.collections.collectWhenStarted { collections ->
+            collectionAdapter.submitList(collections)
+        }
+        collectionListViewModel.error.collectWhenStarted { error ->
+            showErrorSnackbar(binding.parent, error)
+        }
+        collectionListViewModel.events.collectWhenStarted { event ->
+            when (event) {
+                is CollectionListEvent.OpenCollection ->
+                    startActivity(SingleCollectionActivity.getSingleCollectionIntent(this, event.collection))
 
-                            is CollectionListEvent.OpenUser ->
-                                startActivity(UserActivity.getUserActivityIntent(this@CollectionActivity, event.user))
-                        }
-                    }
-                }
+                is CollectionListEvent.OpenUser ->
+                    startActivity(UserActivity.getUserActivityIntent(this, event.user))
             }
         }
     }

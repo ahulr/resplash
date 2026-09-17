@@ -6,11 +6,6 @@ import android.os.Bundle
 import android.view.MenuItem
 
 import androidx.activity.viewModels
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-
-import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -70,34 +65,22 @@ class SingleCollectionActivity : BaseActivity(), RecyclerViewItemClickListener, 
     }
 
     private fun observeViewModel() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    singleCollectionViewModel.loading.collect { loading ->
-                        if (loading) showLoading() else hideLoading()
-                    }
-                }
-                launch {
-                    singleCollectionViewModel.photos.collect { photos ->
-                        photoAdapter.submitList(photos)
-                    }
-                }
-                launch {
-                    singleCollectionViewModel.error.collect { error ->
-                        showErrorSnackbar(binding.parent, error)
-                    }
-                }
-                launch {
-                    singleCollectionViewModel.events.collect { event ->
-                        when (event) {
-                            is SingleCollectionEvent.OpenPhoto ->
-                                startActivity(DetailActivity.getDetailActivityIntent(this@SingleCollectionActivity, event.photo))
+        singleCollectionViewModel.loading.collectWhenStarted { loading ->
+            if (loading) showLoading() else hideLoading()
+        }
+        singleCollectionViewModel.photos.collectWhenStarted { photos ->
+            photoAdapter.submitList(photos)
+        }
+        singleCollectionViewModel.error.collectWhenStarted { error ->
+            showErrorSnackbar(binding.parent, error)
+        }
+        singleCollectionViewModel.events.collectWhenStarted { event ->
+            when (event) {
+                is SingleCollectionEvent.OpenPhoto ->
+                    startActivity(DetailActivity.getDetailActivityIntent(this, event.photo))
 
-                            is SingleCollectionEvent.OpenUser ->
-                                startActivity(UserActivity.getUserActivityIntent(this@SingleCollectionActivity, event.user))
-                        }
-                    }
-                }
+                is SingleCollectionEvent.OpenUser ->
+                    startActivity(UserActivity.getUserActivityIntent(this, event.user))
             }
         }
     }

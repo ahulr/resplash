@@ -8,6 +8,12 @@ import android.widget.TextView
 
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
 import com.codemybrainsout.imageviewer.R
 import com.google.android.material.snackbar.Snackbar
@@ -60,6 +66,14 @@ abstract class BaseActivity : AppCompatActivity() {
 
     fun removeProgressLayout(parent: ViewGroup) {
         parent.findViewById<View?>(R.id.view_progress)?.let { parent.removeView(it) }
+    }
+
+    protected fun <T> Flow<T>.collectWhenStarted(block: (T) -> Unit) {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                collect { block(it) }
+            }
+        }
     }
 
     abstract fun setToolbar()

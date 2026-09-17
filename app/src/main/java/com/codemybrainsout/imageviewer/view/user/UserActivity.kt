@@ -10,11 +10,6 @@ import android.view.ViewAnimationUtils
 import android.view.animation.AccelerateInterpolator
 
 import androidx.activity.viewModels
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-
-import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 
@@ -68,36 +63,22 @@ class UserActivity : BaseActivity(), RecyclerViewItemClickListener {
     }
 
     private fun observeViewModel() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    userViewModel.loading.collect { loading ->
-                        if (loading) showLoading() else hideLoading()
-                    }
-                }
-                launch {
-                    userViewModel.user.collect { user ->
-                        user?.let { showUser(it) }
-                    }
-                }
-                launch {
-                    userViewModel.photos.collect { photos ->
-                        multiViewAdapter.submitList(photos)
-                    }
-                }
-                launch {
-                    userViewModel.error.collect { error ->
-                        showErrorSnackbar(binding.parent, error)
-                    }
-                }
-                launch {
-                    userViewModel.events.collect { event ->
-                        when (event) {
-                            is UserEvent.OpenPhoto ->
-                                startActivity(DetailActivity.getDetailActivityIntent(this@UserActivity, event.photo))
-                        }
-                    }
-                }
+        userViewModel.loading.collectWhenStarted { loading ->
+            if (loading) showLoading() else hideLoading()
+        }
+        userViewModel.user.collectWhenStarted { user ->
+            user?.let { showUser(it) }
+        }
+        userViewModel.photos.collectWhenStarted { photos ->
+            multiViewAdapter.submitList(photos)
+        }
+        userViewModel.error.collectWhenStarted { error ->
+            showErrorSnackbar(binding.parent, error)
+        }
+        userViewModel.events.collectWhenStarted { event ->
+            when (event) {
+                is UserEvent.OpenPhoto ->
+                    startActivity(DetailActivity.getDetailActivityIntent(this, event.photo))
             }
         }
     }

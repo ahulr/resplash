@@ -5,11 +5,6 @@ import android.content.Intent
 import android.os.Bundle
 
 import androidx.activity.viewModels
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.lifecycleScope
-import androidx.lifecycle.repeatOnLifecycle
-
-import kotlinx.coroutines.launch
 import androidx.recyclerview.widget.RecyclerView
 import androidx.recyclerview.widget.StaggeredGridLayoutManager
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
@@ -75,34 +70,22 @@ class SearchActivity : BaseActivity(), MaterialSearchBar.OnSearchActionListener,
     }
 
     private fun observeViewModel() {
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    searchViewModel.loading.collect { loading ->
-                        if (loading) showLoading() else hideLoading()
-                    }
-                }
-                launch {
-                    searchViewModel.photos.collect { photos ->
-                        if (photos.isNotEmpty()) {
-                            binding.activitySearchSwipeRefreshLayout.isEnabled = true
-                        }
-                        multiViewAdapter.submitList(photos)
-                    }
-                }
-                launch {
-                    searchViewModel.error.collect { error ->
-                        showErrorSnackbar(binding.parent, error)
-                    }
-                }
-                launch {
-                    searchViewModel.events.collect { event ->
-                        when (event) {
-                            is SearchEvent.OpenPhoto ->
-                                startActivity(DetailActivity.getDetailActivityIntent(this@SearchActivity, event.photo))
-                        }
-                    }
-                }
+        searchViewModel.loading.collectWhenStarted { loading ->
+            if (loading) showLoading() else hideLoading()
+        }
+        searchViewModel.photos.collectWhenStarted { photos ->
+            if (photos.isNotEmpty()) {
+                binding.activitySearchSwipeRefreshLayout.isEnabled = true
+            }
+            multiViewAdapter.submitList(photos)
+        }
+        searchViewModel.error.collectWhenStarted { error ->
+            showErrorSnackbar(binding.parent, error)
+        }
+        searchViewModel.events.collectWhenStarted { event ->
+            when (event) {
+                is SearchEvent.OpenPhoto ->
+                    startActivity(DetailActivity.getDetailActivityIntent(this, event.photo))
             }
         }
     }
