@@ -22,7 +22,8 @@ import com.codemybrainsout.imageviewer.model.User
 import com.codemybrainsout.imageviewer.view.base.BaseActivity
 import com.codemybrainsout.imageviewer.view.detail.DetailActivity
 import com.codemybrainsout.imageviewer.view.user.UserActivity
-import com.codemybrainsout.imageviewer.viewmodel.PhotoListEvent
+import com.codemybrainsout.imageviewer.viewmodel.PhotoListEffect
+import com.codemybrainsout.imageviewer.viewmodel.PhotoListIntent
 import com.codemybrainsout.imageviewer.viewmodel.PhotoListViewModel
 
 import javax.inject.Inject
@@ -37,9 +38,6 @@ class PhotoActivity : BaseActivity(), RecyclerViewItemClickListener, SwipeRefres
 
     private val photoListViewModel: PhotoListViewModel by viewModels()
 
-    private val limit = 20
-    private val orderBy = PhotoListViewModel.ORDER_BY
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityPhotoBinding.inflate(layoutInflater)
@@ -53,31 +51,29 @@ class PhotoActivity : BaseActivity(), RecyclerViewItemClickListener, SwipeRefres
         binding.activityPhotoRV.adapter = photoAdapter
         binding.activityPhotoRV.addOnScrollListener(object : EndlessRecyclerViewScrollListener(linearLayoutManager) {
             override fun onLoadMore(page: Int, totalItemsCount: Int, view: RecyclerView) {
-                photoListViewModel.loadMorePhotos(limit, orderBy)
+                photoListViewModel.onIntent(PhotoListIntent.LoadMorePhotos)
             }
         })
 
-        photoListViewModel.loadPhotos(limit, orderBy)
+        photoListViewModel.onIntent(PhotoListIntent.LoadPhotos)
         observeViewModel()
     }
 
     private fun observeViewModel() {
-        photoListViewModel.loading.collectWhenStarted { loading ->
-            if (loading) showLoading() else hideLoading()
+        photoListViewModel.state.collectWhenStarted { state ->
+            if (state.loading) showLoading() else hideLoading()
+            photoAdapter.submitList(state.photos)
         }
-        photoListViewModel.photos.collectWhenStarted { photos ->
-            photoAdapter.submitList(photos)
-        }
-        photoListViewModel.error.collectWhenStarted { error ->
-            showErrorSnackbar(binding.parent, error)
-        }
-        photoListViewModel.events.collectWhenStarted { event ->
-            when (event) {
-                is PhotoListEvent.OpenPhoto ->
-                    startActivity(DetailActivity.getDetailActivityIntent(this, event.photo))
+        photoListViewModel.effects.collectWhenStarted { effect ->
+            when (effect) {
+                is PhotoListEffect.OpenPhoto ->
+                    startActivity(DetailActivity.getDetailActivityIntent(this, effect.photo))
 
-                is PhotoListEvent.OpenUser ->
-                    startActivity(UserActivity.getUserActivityIntent(this, event.user))
+                is PhotoListEffect.OpenUser ->
+                    startActivity(UserActivity.getUserActivityIntent(this, effect.user))
+
+                is PhotoListEffect.ShowError ->
+                    showErrorSnackbar(binding.parent, effect.message)
             }
         }
     }
@@ -93,15 +89,15 @@ class PhotoActivity : BaseActivity(), RecyclerViewItemClickListener, SwipeRefres
     }
 
     override fun onRefresh() {
-        photoListViewModel.loadPhotos(limit, orderBy)
+        photoListViewModel.onIntent(PhotoListIntent.LoadPhotos)
     }
 
     override fun onItemClick(baseModel: BaseModel) {
-        photoListViewModel.openPhoto(baseModel as Photo)
+        photoListViewModel.onIntent(PhotoListIntent.OpenPhoto(baseModel as Photo))
     }
 
     override fun onUserClick(user: User) {
-        photoListViewModel.openUser(user)
+        photoListViewModel.onIntent(PhotoListIntent.OpenUser(user))
     }
 
     override fun setToolbar() {

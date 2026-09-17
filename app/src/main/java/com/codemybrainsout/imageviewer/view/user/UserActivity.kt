@@ -26,7 +26,8 @@ import com.codemybrainsout.imageviewer.transformation.BlurTransformation
 import com.codemybrainsout.imageviewer.view.base.BaseActivity
 import com.codemybrainsout.imageviewer.view.detail.DetailActivity
 import com.codemybrainsout.imageviewer.view.home.MultiViewAdapter
-import com.codemybrainsout.imageviewer.viewmodel.UserEvent
+import com.codemybrainsout.imageviewer.viewmodel.UserEffect
+import com.codemybrainsout.imageviewer.viewmodel.UserIntent
 import com.codemybrainsout.imageviewer.viewmodel.UserViewModel
 
 import javax.inject.Inject
@@ -41,7 +42,7 @@ class UserActivity : BaseActivity(), RecyclerViewItemClickListener {
 
     private val userViewModel: UserViewModel by viewModels()
 
-    private val limit = 20
+    private var currentUser: User? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,30 +56,31 @@ class UserActivity : BaseActivity(), RecyclerViewItemClickListener {
         binding.activityUserPhotosRV.adapter = multiViewAdapter
         binding.activityUserPhotosRV.addOnScrollListener(object : EndlessRecyclerViewScrollListener(staggeredGridLayoutManager) {
             override fun onLoadMore(page: Int, totalItemsCount: Int, view: RecyclerView) {
-                userViewModel.loadMorePhotos(limit)
+                userViewModel.onIntent(UserIntent.LoadMorePhotos)
             }
         })
 
+        userViewModel.onIntent(UserIntent.LoadUser)
         observeViewModel()
     }
 
     private fun observeViewModel() {
-        userViewModel.loading.collectWhenStarted { loading ->
-            if (loading) showLoading() else hideLoading()
+        userViewModel.state.collectWhenStarted { state ->
+            if (state.loading) showLoading() else hideLoading()
+            val user = state.user
+            if (user != null && user != currentUser) {
+                currentUser = user
+                showUser(user)
+            }
+            multiViewAdapter.submitList(state.photos)
         }
-        userViewModel.user.collectWhenStarted { user ->
-            user?.let { showUser(it) }
-        }
-        userViewModel.photos.collectWhenStarted { photos ->
-            multiViewAdapter.submitList(photos)
-        }
-        userViewModel.error.collectWhenStarted { error ->
-            showErrorSnackbar(binding.parent, error)
-        }
-        userViewModel.events.collectWhenStarted { event ->
-            when (event) {
-                is UserEvent.OpenPhoto ->
-                    startActivity(DetailActivity.getDetailActivityIntent(this, event.photo))
+        userViewModel.effects.collectWhenStarted { effect ->
+            when (effect) {
+                is UserEffect.OpenPhoto ->
+                    startActivity(DetailActivity.getDetailActivityIntent(this, effect.photo))
+
+                is UserEffect.ShowError ->
+                    showErrorSnackbar(binding.parent, effect.message)
             }
         }
     }
@@ -136,7 +138,7 @@ class UserActivity : BaseActivity(), RecyclerViewItemClickListener {
     }
 
     override fun onItemClick(baseModel: BaseModel) {
-        userViewModel.openPhoto(baseModel as Photo)
+        userViewModel.onIntent(UserIntent.OpenPhoto(baseModel as Photo))
     }
 
     override fun onUserClick(user: User) {

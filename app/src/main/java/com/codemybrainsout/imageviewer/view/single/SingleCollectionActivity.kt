@@ -24,7 +24,8 @@ import com.codemybrainsout.imageviewer.view.base.BaseActivity
 import com.codemybrainsout.imageviewer.view.detail.DetailActivity
 import com.codemybrainsout.imageviewer.view.photo.PhotoAdapter
 import com.codemybrainsout.imageviewer.view.user.UserActivity
-import com.codemybrainsout.imageviewer.viewmodel.SingleCollectionEvent
+import com.codemybrainsout.imageviewer.viewmodel.SingleCollectionEffect
+import com.codemybrainsout.imageviewer.viewmodel.SingleCollectionIntent
 import com.codemybrainsout.imageviewer.viewmodel.SingleCollectionViewModel
 
 import javax.inject.Inject
@@ -39,8 +40,6 @@ class SingleCollectionActivity : BaseActivity(), RecyclerViewItemClickListener, 
 
     private val singleCollectionViewModel: SingleCollectionViewModel by viewModels()
 
-    private val limit = 20
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySingleCollectionBinding.inflate(layoutInflater)
@@ -54,33 +53,32 @@ class SingleCollectionActivity : BaseActivity(), RecyclerViewItemClickListener, 
         binding.activitySingleRV.adapter = photoAdapter
         binding.activitySingleRV.addOnScrollListener(object : EndlessRecyclerViewScrollListener(linearLayoutManager) {
             override fun onLoadMore(page: Int, totalItemsCount: Int, view: RecyclerView) {
-                singleCollectionViewModel.loadMorePhotos(limit)
+                singleCollectionViewModel.onIntent(SingleCollectionIntent.LoadMorePhotos)
             }
         })
 
-        singleCollectionViewModel.collection?.let {
+        singleCollectionViewModel.state.value.collection?.let {
             supportActionBar?.setTitle(it.title.orEmpty())
         }
+        singleCollectionViewModel.onIntent(SingleCollectionIntent.LoadPhotos)
         observeViewModel()
     }
 
     private fun observeViewModel() {
-        singleCollectionViewModel.loading.collectWhenStarted { loading ->
-            if (loading) showLoading() else hideLoading()
+        singleCollectionViewModel.state.collectWhenStarted { state ->
+            if (state.loading) showLoading() else hideLoading()
+            photoAdapter.submitList(state.photos)
         }
-        singleCollectionViewModel.photos.collectWhenStarted { photos ->
-            photoAdapter.submitList(photos)
-        }
-        singleCollectionViewModel.error.collectWhenStarted { error ->
-            showErrorSnackbar(binding.parent, error)
-        }
-        singleCollectionViewModel.events.collectWhenStarted { event ->
-            when (event) {
-                is SingleCollectionEvent.OpenPhoto ->
-                    startActivity(DetailActivity.getDetailActivityIntent(this, event.photo))
+        singleCollectionViewModel.effects.collectWhenStarted { effect ->
+            when (effect) {
+                is SingleCollectionEffect.OpenPhoto ->
+                    startActivity(DetailActivity.getDetailActivityIntent(this, effect.photo))
 
-                is SingleCollectionEvent.OpenUser ->
-                    startActivity(UserActivity.getUserActivityIntent(this, event.user))
+                is SingleCollectionEffect.OpenUser ->
+                    startActivity(UserActivity.getUserActivityIntent(this, effect.user))
+
+                is SingleCollectionEffect.ShowError ->
+                    showErrorSnackbar(binding.parent, effect.message)
             }
         }
     }
@@ -96,15 +94,15 @@ class SingleCollectionActivity : BaseActivity(), RecyclerViewItemClickListener, 
     }
 
     override fun onRefresh() {
-        singleCollectionViewModel.loadPhotos(limit)
+        singleCollectionViewModel.onIntent(SingleCollectionIntent.LoadPhotos)
     }
 
     override fun onItemClick(baseModel: BaseModel) {
-        singleCollectionViewModel.openPhoto(baseModel as Photo)
+        singleCollectionViewModel.onIntent(SingleCollectionIntent.OpenPhoto(baseModel as Photo))
     }
 
     override fun onUserClick(user: User) {
-        singleCollectionViewModel.openUser(user)
+        singleCollectionViewModel.onIntent(SingleCollectionIntent.OpenUser(user))
     }
 
     override fun setToolbar() {

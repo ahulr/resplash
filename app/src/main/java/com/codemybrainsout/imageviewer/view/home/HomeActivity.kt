@@ -21,7 +21,8 @@ import com.codemybrainsout.imageviewer.view.detail.DetailActivity
 import com.codemybrainsout.imageviewer.view.photo.PhotoActivity
 import com.codemybrainsout.imageviewer.view.search.SearchActivity
 import com.codemybrainsout.imageviewer.view.single.SingleCollectionActivity
-import com.codemybrainsout.imageviewer.viewmodel.HomeEvent
+import com.codemybrainsout.imageviewer.viewmodel.HomeEffect
+import com.codemybrainsout.imageviewer.viewmodel.HomeIntent
 import com.codemybrainsout.imageviewer.viewmodel.HomeViewModel
 
 import javax.inject.Inject
@@ -49,33 +50,31 @@ class HomeActivity : BaseActivity(), RecyclerViewItemClickListener, FooterItemCl
 
         binding.activityHomeSearchCV.setOnClickListener { openSearch() }
 
-        homeViewModel.loadPhotos()
+        homeViewModel.onIntent(HomeIntent.LoadPhotos)
         observeViewModel()
     }
 
     private fun observeViewModel() {
-        homeViewModel.loading.collectWhenStarted { loading ->
-            if (loading) showLoading() else hideLoading()
+        homeViewModel.state.collectWhenStarted { state ->
+            if (state.loading) showLoading() else hideLoading()
+            multiViewAdapter.submitList(state.items)
         }
-        homeViewModel.items.collectWhenStarted { items ->
-            multiViewAdapter.submitList(items)
-        }
-        homeViewModel.error.collectWhenStarted { error ->
-            showErrorSnackbar(binding.parent, error)
-        }
-        homeViewModel.events.collectWhenStarted { event ->
-            when (event) {
-                is HomeEvent.OpenPhoto ->
-                    startActivity(DetailActivity.getDetailActivityIntent(this, event.photo))
+        homeViewModel.effects.collectWhenStarted { effect ->
+            when (effect) {
+                is HomeEffect.OpenPhoto ->
+                    startActivity(DetailActivity.getDetailActivityIntent(this, effect.photo))
 
-                is HomeEvent.OpenCollection ->
-                    startActivity(SingleCollectionActivity.getSingleCollectionIntent(this, event.collection))
+                is HomeEffect.OpenCollection ->
+                    startActivity(SingleCollectionActivity.getSingleCollectionIntent(this, effect.collection))
 
-                HomeEvent.OpenAllPhotos ->
+                HomeEffect.OpenAllPhotos ->
                     startActivity(PhotoActivity.getPhotoActivityIntent(this))
 
-                HomeEvent.OpenAllCollections ->
+                HomeEffect.OpenAllCollections ->
                     startActivity(CollectionActivity.getCollectionActivityIntent(this))
+
+                is HomeEffect.ShowError ->
+                    showErrorSnackbar(binding.parent, effect.message)
             }
         }
     }
@@ -90,15 +89,15 @@ class HomeActivity : BaseActivity(), RecyclerViewItemClickListener, FooterItemCl
 
     override fun onFooterClick(footer: Footer) {
         when (footer.type) {
-            Footer.Type.Collection -> homeViewModel.viewAllCollections()
-            else -> homeViewModel.viewAllPhotos()
+            Footer.Type.Collection -> homeViewModel.onIntent(HomeIntent.ViewAllCollections)
+            else -> homeViewModel.onIntent(HomeIntent.ViewAllPhotos)
         }
     }
 
     override fun onItemClick(baseModel: BaseModel) {
         when (baseModel) {
-            is Photo -> homeViewModel.openPhoto(baseModel)
-            is Collection -> homeViewModel.openCollection(baseModel)
+            is Photo -> homeViewModel.onIntent(HomeIntent.OpenPhoto(baseModel))
+            is Collection -> homeViewModel.onIntent(HomeIntent.OpenCollection(baseModel))
         }
     }
 

@@ -5,64 +5,65 @@ import android.content.Context
 import androidx.lifecycle.SavedStateHandle
 
 import com.codemybrainsout.imageviewer.api.PhotoService
+import com.codemybrainsout.imageviewer.mvi.MviEffect
+import com.codemybrainsout.imageviewer.mvi.MviIntent
+import com.codemybrainsout.imageviewer.mvi.MviState
+import com.codemybrainsout.imageviewer.mvi.MviViewModel
 import com.codemybrainsout.imageviewer.model.Photo
 import com.codemybrainsout.imageviewer.model.User
 import com.codemybrainsout.imageviewer.service.FileDownloadService
 
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 
-sealed interface DetailEvent {
-    data class OpenUser(val user: User) : DetailEvent
+sealed interface DetailIntent : MviIntent {
+    data object LoadPhoto : DetailIntent
+    data class DownloadPhoto(val url: String) : DetailIntent
+    data class SetAsWallpaper(val url: String) : DetailIntent
+    data class OpenUserDetails(val user: User) : DetailIntent
 }
 
-/**
- * The photo is published from the intent arguments immediately, then
- * refreshed from the network, so the View can render right away.
- */
+data class DetailUiState(
+    val photo: Photo? = null,
+    override val loading: Boolean = false
+) : MviState<DetailUiState> {
+    override fun withLoading(loading: Boolean): DetailUiState = copy(loading = loading)
+}
+
+sealed interface DetailEffect : MviEffect {
+    data class OpenUser(val user: User) : DetailEffect
+    data class ShowError(val message: String) : DetailEffect
+}
+
 @HiltViewModel
 class DetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val photoService: PhotoService,
     @ApplicationContext private val context: Context
-) : BaseViewModel() {
+) : MviViewModel<DetailIntent, DetailUiState, DetailEffect>(
+    DetailUiState(photo = savedStateHandle[EXTRA_PHOTO])
+) {
 
     private val photoArgument: Photo? = savedStateHandle[EXTRA_PHOTO]
 
-    private val _photo = MutableStateFlow(photoArgument)
-    val photo: StateFlow<Photo?> = _photo.asStateFlow()
+    override fun errorEffect(message: String): DetailEffect = DetailEffect.ShowError(message)
 
-    private val _events = MutableSharedFlow<DetailEvent>(extraBufferCapacity = 8)
-    val events: SharedFlow<DetailEvent> = _events.asSharedFlow()
-
-    init {
-        photoArgument?.let { loadPhoto() }
-    }
-
-    fun loadPhoto() {
-        val id = photoArgument?.id ?: return
-        launchSafely(loading = true) {
-            _photo.value = photoService.getSinglePhoto(id)
+    override suspend fun handleIntent(intent: DetailIntent) {
+        when (intent) {
+            DetailIntent.LoadPhoto -> loadPhoto()
+            is DetailIntent.DownloadPhoto -> context.startService(FileDownloadService.getIntent(context, intent.url, false))
+            is DetailIntent.SetAsWallpaper -> context.startService(FileDownloadService.getIntent(context, intent.url, true))
+            is DetailIntent.OpenUserDetails -> emitEffect(DetailEffect.OpenUser(intent.user))
         }
     }
 
-    fun downloadPhoto(url: String) {
-        context.startService(FileDownloadService.getIntent(context, url, false))
-    }
-
-    fun setAsWallpaper(url: String) {
-        context.startService(FileDownloadService.getIntent(context, url, true))
-    }
-
-    fun openUserDetails(user: User) {
-        _events.tryEmit(DetailEvent.OpenUser(user))
+    private suspend fun loadPhoto() {
+        val id = photoArgument?.id ?: return
+        launchSafely(loading = true) {
+            val photo = photoService.getSinglePhoto(id)
+            setState { it.copy(photo = photo) }
+        }
     }
 
     companion object {

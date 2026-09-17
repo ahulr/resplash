@@ -24,7 +24,8 @@ import com.codemybrainsout.imageviewer.service.FileDownloadService
 import com.codemybrainsout.imageviewer.utility.Extra
 import com.codemybrainsout.imageviewer.view.base.BaseActivity
 import com.codemybrainsout.imageviewer.view.user.UserActivity
-import com.codemybrainsout.imageviewer.viewmodel.DetailEvent
+import com.codemybrainsout.imageviewer.viewmodel.DetailEffect
+import com.codemybrainsout.imageviewer.viewmodel.DetailIntent
 import com.codemybrainsout.imageviewer.viewmodel.DetailViewModel
 
 import pub.devrel.easypermissions.AppSettingsDialog
@@ -36,6 +37,8 @@ class DetailActivity : BaseActivity(), EasyPermissions.PermissionCallbacks {
     private lateinit var binding: ActivityDetailBinding
 
     private val detailViewModel: DetailViewModel by viewModels()
+
+    private var currentPhoto: Photo? = null
 
     private val PERMISSIONS = 100
     private val per = arrayOf(
@@ -53,23 +56,26 @@ class DetailActivity : BaseActivity(), EasyPermissions.PermissionCallbacks {
         binding.activityDetailDownload.setOnClickListener { downloadImage() }
         binding.activityDetailInfoLL.setOnClickListener { openInfo() }
 
+        detailViewModel.onIntent(DetailIntent.LoadPhoto)
         observeViewModel()
     }
 
     private fun observeViewModel() {
-        detailViewModel.loading.collectWhenStarted { loading ->
-            if (loading) showLoading() else hideLoading()
+        detailViewModel.state.collectWhenStarted { state ->
+            if (state.loading) showLoading() else hideLoading()
+            val photo = state.photo
+            if (photo != null && photo != currentPhoto) {
+                currentPhoto = photo
+                showPhoto(photo)
+            }
         }
-        detailViewModel.photo.collectWhenStarted { photo ->
-            photo?.let { showPhoto(it) }
-        }
-        detailViewModel.error.collectWhenStarted { error ->
-            showErrorSnackbar(binding.parent, error)
-        }
-        detailViewModel.events.collectWhenStarted { event ->
-            when (event) {
-                is DetailEvent.OpenUser ->
-                    startActivity(UserActivity.getUserActivityIntent(this, event.user))
+        detailViewModel.effects.collectWhenStarted { effect ->
+            when (effect) {
+                is DetailEffect.OpenUser ->
+                    startActivity(UserActivity.getUserActivityIntent(this, effect.user))
+
+                is DetailEffect.ShowError ->
+                    showErrorSnackbar(binding.parent, effect.message)
             }
         }
     }
@@ -94,7 +100,7 @@ class DetailActivity : BaseActivity(), EasyPermissions.PermissionCallbacks {
 
         binding.activityDetailUserTV.text = user?.name.orEmpty()
         binding.activityDetailUserLL.setOnClickListener {
-            user?.let { detailViewModel.openUserDetails(it) }
+            user?.let { detailViewModel.onIntent(DetailIntent.OpenUserDetails(it)) }
         }
 
         val regularUrl = photo.urls?.regular
@@ -109,11 +115,11 @@ class DetailActivity : BaseActivity(), EasyPermissions.PermissionCallbacks {
     }
 
     fun setAsWallpaper() {
-        val fullUrl = detailViewModel.photo.value?.urls?.full
+        val fullUrl = detailViewModel.state.value.photo?.urls?.full
         if (EasyPermissions.hasPermissions(this, *per)) {
             if (!fullUrl.isNullOrEmpty()) {
                 binding.activityDetailSetWallpaperIV.performClick()
-                detailViewModel.setAsWallpaper(fullUrl)
+                detailViewModel.onIntent(DetailIntent.SetAsWallpaper(fullUrl))
             }
         } else {
             request()
@@ -121,10 +127,10 @@ class DetailActivity : BaseActivity(), EasyPermissions.PermissionCallbacks {
     }
 
     fun downloadImage() {
-        val fullUrl = detailViewModel.photo.value?.urls?.full
+        val fullUrl = detailViewModel.state.value.photo?.urls?.full
         if (EasyPermissions.hasPermissions(this, *per)) {
             if (!fullUrl.isNullOrEmpty()) {
-                detailViewModel.downloadPhoto(fullUrl)
+                detailViewModel.onIntent(DetailIntent.DownloadPhoto(fullUrl))
             }
         } else {
             request()
@@ -132,7 +138,7 @@ class DetailActivity : BaseActivity(), EasyPermissions.PermissionCallbacks {
     }
 
     fun openInfo() {
-        val currentPhoto = detailViewModel.photo.value ?: return
+        val currentPhoto = detailViewModel.state.value.photo ?: return
         val exif = currentPhoto.exif
         if (exif != null) {
             currentPhoto.downloads?.let { exif.downloads = it }

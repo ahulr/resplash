@@ -1,87 +1,89 @@
 package com.codemybrainsout.imageviewer.viewmodel
 
-import androidx.lifecycle.viewModelScope
-
 import com.codemybrainsout.imageviewer.api.CollectionService
 import com.codemybrainsout.imageviewer.api.PhotoService
+import com.codemybrainsout.imageviewer.mvi.MviEffect
+import com.codemybrainsout.imageviewer.mvi.MviIntent
+import com.codemybrainsout.imageviewer.mvi.MviState
+import com.codemybrainsout.imageviewer.mvi.MviViewModel
 import com.codemybrainsout.imageviewer.model.BaseModel
 import com.codemybrainsout.imageviewer.model.Collection
 import com.codemybrainsout.imageviewer.model.Footer
 import com.codemybrainsout.imageviewer.model.Photo
 
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.stateIn
 import javax.inject.Inject
 
-sealed interface HomeEvent {
-    data class OpenPhoto(val photo: Photo) : HomeEvent
-    data class OpenCollection(val collection: Collection) : HomeEvent
-    data object OpenAllPhotos : HomeEvent
-    data object OpenAllCollections : HomeEvent
+sealed interface HomeIntent : MviIntent {
+    data object LoadPhotos : HomeIntent
+    data class OpenPhoto(val photo: Photo) : HomeIntent
+    data class OpenCollection(val collection: Collection) : HomeIntent
+    data object ViewAllPhotos : HomeIntent
+    data object ViewAllCollections : HomeIntent
+}
+
+data class HomeUiState(
+    val photos: List<Photo>? = null,
+    val collections: List<Collection>? = null,
+    val items: List<BaseModel> = emptyList(),
+    override val loading: Boolean = false
+) : MviState<HomeUiState> {
+    override fun withLoading(loading: Boolean): HomeUiState = copy(loading = loading)
+}
+
+sealed interface HomeEffect : MviEffect {
+    data class OpenPhoto(val photo: Photo) : HomeEffect
+    data class OpenCollection(val collection: Collection) : HomeEffect
+    data object OpenAllPhotos : HomeEffect
+    data object OpenAllCollections : HomeEffect
+    data class ShowError(val message: String) : HomeEffect
 }
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val photoService: PhotoService,
     private val collectionService: CollectionService
-) : BaseViewModel() {
+) : MviViewModel<HomeIntent, HomeUiState, HomeEffect>(HomeUiState()) {
 
-    // Null means "not loaded yet" — keeps the footers out of the UI until
-    // their data actually arrives.
-    private val _photos = MutableStateFlow<List<Photo>?>(null)
-    private val _collections = MutableStateFlow<List<Collection>?>(null)
+    override fun errorEffect(message: String): HomeEffect = HomeEffect.ShowError(message)
 
-    private val _events = MutableSharedFlow<HomeEvent>(extraBufferCapacity = 8)
-    val events: SharedFlow<HomeEvent> = _events.asSharedFlow()
+    override suspend fun handleIntent(intent: HomeIntent) {
+        when (intent) {
+            HomeIntent.LoadPhotos -> loadPhotos()
+            is HomeIntent.OpenPhoto -> emitEffect(HomeEffect.OpenPhoto(intent.photo))
+            is HomeIntent.OpenCollection -> emitEffect(HomeEffect.OpenCollection(intent.collection))
+            HomeIntent.ViewAllPhotos -> emitEffect(HomeEffect.OpenAllPhotos)
+            HomeIntent.ViewAllCollections -> emitEffect(HomeEffect.OpenAllCollections)
+        }
+    }
 
-    val items: StateFlow<List<BaseModel>> =
-        combine(_photos, _collections) { photos, collections ->
-            buildList {
-                photos?.let {
-                    addAll(it)
-                    add(Footer(Footer.Type.Photo))
-                }
-                collections?.let {
-                    addAll(it)
-                    add(Footer(Footer.Type.Collection))
-                }
-            }
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
-
-    fun loadPhotos(limit: Int = LIMIT, orderBy: String = ORDER_BY) {
+    private suspend fun loadPhotos(limit: Int = LIMIT, orderBy: String = ORDER_BY) {
         launchSafely(loading = true) {
-            _photos.value = photoService.getPhotos(PAGE, limit, orderBy)
+            val photos = photoService.getPhotos(PAGE, limit, orderBy)
+            setState { it.copy(photos = photos).withDerivedItems() }
             loadCollections(limit)
         }
     }
 
-    fun loadCollections(limit: Int = LIMIT) {
+    private suspend fun loadCollections(limit: Int = LIMIT) {
         launchSafely {
-            _collections.value = collectionService.getCollections(PAGE, limit)
+            val collections = collectionService.getCollections(PAGE, limit)
+            setState { it.copy(collections = collections).withDerivedItems() }
         }
     }
 
-    fun openPhoto(photo: Photo) {
-        _events.tryEmit(HomeEvent.OpenPhoto(photo))
-    }
-
-    fun openCollection(collection: Collection) {
-        _events.tryEmit(HomeEvent.OpenCollection(collection))
-    }
-
-    fun viewAllPhotos() {
-        _events.tryEmit(HomeEvent.OpenAllPhotos)
-    }
-
-    fun viewAllCollections() {
-        _events.tryEmit(HomeEvent.OpenAllCollections)
+    private fun HomeUiState.withDerivedItems(): HomeUiState {
+        val items = buildList {
+            photos?.let {
+                addAll(it)
+                add(Footer(Footer.Type.Photo))
+            }
+            collections?.let {
+                addAll(it)
+                add(Footer(Footer.Type.Collection))
+            }
+        }
+        return copy(items = items)
     }
 
     companion object {

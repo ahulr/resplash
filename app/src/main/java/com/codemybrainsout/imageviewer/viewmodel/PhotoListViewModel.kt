@@ -1,58 +1,69 @@
 package com.codemybrainsout.imageviewer.viewmodel
 
 import com.codemybrainsout.imageviewer.api.PhotoService
+import com.codemybrainsout.imageviewer.mvi.MviEffect
+import com.codemybrainsout.imageviewer.mvi.MviIntent
+import com.codemybrainsout.imageviewer.mvi.MviState
+import com.codemybrainsout.imageviewer.mvi.MviViewModel
 import com.codemybrainsout.imageviewer.model.Photo
 import com.codemybrainsout.imageviewer.model.User
 
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharedFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 
-sealed interface PhotoListEvent {
-    data class OpenPhoto(val photo: Photo) : PhotoListEvent
-    data class OpenUser(val user: User) : PhotoListEvent
+sealed interface PhotoListIntent : MviIntent {
+    data object LoadPhotos : PhotoListIntent
+    data object LoadMorePhotos : PhotoListIntent
+    data class OpenPhoto(val photo: Photo) : PhotoListIntent
+    data class OpenUser(val user: User) : PhotoListIntent
+}
+
+data class PhotoListUiState(
+    val photos: List<Photo> = emptyList(),
+    override val loading: Boolean = false
+) : MviState<PhotoListUiState> {
+    override fun withLoading(loading: Boolean): PhotoListUiState = copy(loading = loading)
+}
+
+sealed interface PhotoListEffect : MviEffect {
+    data class OpenPhoto(val photo: Photo) : PhotoListEffect
+    data class OpenUser(val user: User) : PhotoListEffect
+    data class ShowError(val message: String) : PhotoListEffect
 }
 
 @HiltViewModel
 class PhotoListViewModel @Inject constructor(
     private val photoService: PhotoService
-) : BaseViewModel() {
+) : MviViewModel<PhotoListIntent, PhotoListUiState, PhotoListEffect>(PhotoListUiState()) {
 
-    private val _photos = MutableStateFlow<List<Photo>>(emptyList())
-    val photos: StateFlow<List<Photo>> = _photos.asStateFlow()
-
-    private val _events = MutableSharedFlow<PhotoListEvent>(extraBufferCapacity = 8)
-    val events: SharedFlow<PhotoListEvent> = _events.asSharedFlow()
+    override fun errorEffect(message: String): PhotoListEffect = PhotoListEffect.ShowError(message)
 
     private var page = 1
 
-    fun loadPhotos(limit: Int = LIMIT, orderBy: String = ORDER_BY) {
-        page = 1
-        launchSafely(loading = true) {
-            _photos.value = photoService.getPhotos(page, limit, orderBy)
+    override suspend fun handleIntent(intent: PhotoListIntent) {
+        when (intent) {
+            PhotoListIntent.LoadPhotos -> loadPhotos()
+            PhotoListIntent.LoadMorePhotos -> loadMorePhotos()
+            is PhotoListIntent.OpenPhoto -> emitEffect(PhotoListEffect.OpenPhoto(intent.photo))
+            is PhotoListIntent.OpenUser -> emitEffect(PhotoListEffect.OpenUser(intent.user))
         }
     }
 
-    fun loadMorePhotos(limit: Int = LIMIT, orderBy: String = ORDER_BY) {
+    private suspend fun loadPhotos(limit: Int = LIMIT, orderBy: String = ORDER_BY) {
+        page = 1
+        launchSafely(loading = true) {
+            val photos = photoService.getPhotos(page, limit, orderBy)
+            setState { it.copy(photos = photos) }
+        }
+    }
+
+    private suspend fun loadMorePhotos(limit: Int = LIMIT, orderBy: String = ORDER_BY) {
         launchSafely {
             val nextPage = page + 1
             val more = photoService.getPhotos(nextPage, limit, orderBy)
             page = nextPage
-            _photos.value = _photos.value + more
+            setState { it.copy(photos = it.photos + more) }
         }
-    }
-
-    fun openPhoto(photo: Photo) {
-        _events.tryEmit(PhotoListEvent.OpenPhoto(photo))
-    }
-
-    fun openUser(user: User) {
-        _events.tryEmit(PhotoListEvent.OpenUser(user))
     }
 
     companion object {

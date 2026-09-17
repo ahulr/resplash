@@ -22,7 +22,8 @@ import com.codemybrainsout.imageviewer.model.User
 import com.codemybrainsout.imageviewer.view.base.BaseActivity
 import com.codemybrainsout.imageviewer.view.single.SingleCollectionActivity
 import com.codemybrainsout.imageviewer.view.user.UserActivity
-import com.codemybrainsout.imageviewer.viewmodel.CollectionListEvent
+import com.codemybrainsout.imageviewer.viewmodel.CollectionListEffect
+import com.codemybrainsout.imageviewer.viewmodel.CollectionListIntent
 import com.codemybrainsout.imageviewer.viewmodel.CollectionListViewModel
 
 import javax.inject.Inject
@@ -37,8 +38,6 @@ class CollectionActivity : BaseActivity(), RecyclerViewItemClickListener, SwipeR
 
     private val collectionListViewModel: CollectionListViewModel by viewModels()
 
-    private val limit = 20
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivityCollectionBinding.inflate(layoutInflater)
@@ -52,31 +51,29 @@ class CollectionActivity : BaseActivity(), RecyclerViewItemClickListener, SwipeR
         binding.activityCollectionSwipeRefreshLayout.setOnRefreshListener(this)
         binding.activityCollectionRV.addOnScrollListener(object : EndlessRecyclerViewScrollListener(linearLayoutManager) {
             override fun onLoadMore(page: Int, totalItemsCount: Int, view: RecyclerView) {
-                collectionListViewModel.loadMoreCollections(limit)
+                collectionListViewModel.onIntent(CollectionListIntent.LoadMoreCollections)
             }
         })
 
-        collectionListViewModel.loadCollections(limit)
+        collectionListViewModel.onIntent(CollectionListIntent.LoadCollections)
         observeViewModel()
     }
 
     private fun observeViewModel() {
-        collectionListViewModel.loading.collectWhenStarted { loading ->
-            if (loading) showLoading() else hideLoading()
+        collectionListViewModel.state.collectWhenStarted { state ->
+            if (state.loading) showLoading() else hideLoading()
+            collectionAdapter.submitList(state.collections)
         }
-        collectionListViewModel.collections.collectWhenStarted { collections ->
-            collectionAdapter.submitList(collections)
-        }
-        collectionListViewModel.error.collectWhenStarted { error ->
-            showErrorSnackbar(binding.parent, error)
-        }
-        collectionListViewModel.events.collectWhenStarted { event ->
-            when (event) {
-                is CollectionListEvent.OpenCollection ->
-                    startActivity(SingleCollectionActivity.getSingleCollectionIntent(this, event.collection))
+        collectionListViewModel.effects.collectWhenStarted { effect ->
+            when (effect) {
+                is CollectionListEffect.OpenCollection ->
+                    startActivity(SingleCollectionActivity.getSingleCollectionIntent(this, effect.collection))
 
-                is CollectionListEvent.OpenUser ->
-                    startActivity(UserActivity.getUserActivityIntent(this, event.user))
+                is CollectionListEffect.OpenUser ->
+                    startActivity(UserActivity.getUserActivityIntent(this, effect.user))
+
+                is CollectionListEffect.ShowError ->
+                    showErrorSnackbar(binding.parent, effect.message)
             }
         }
     }
@@ -92,15 +89,15 @@ class CollectionActivity : BaseActivity(), RecyclerViewItemClickListener, SwipeR
     }
 
     override fun onRefresh() {
-        collectionListViewModel.loadCollections(limit)
+        collectionListViewModel.onIntent(CollectionListIntent.LoadCollections)
     }
 
     override fun onItemClick(baseModel: BaseModel) {
-        collectionListViewModel.openCollection(baseModel as Collection)
+        collectionListViewModel.onIntent(CollectionListIntent.OpenCollection(baseModel as Collection))
     }
 
     override fun onUserClick(user: User) {
-        collectionListViewModel.openUser(user)
+        collectionListViewModel.onIntent(CollectionListIntent.OpenUser(user))
     }
 
     override fun setToolbar() {

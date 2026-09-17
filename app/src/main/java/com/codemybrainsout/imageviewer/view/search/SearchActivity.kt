@@ -22,7 +22,8 @@ import com.codemybrainsout.imageviewer.utility.PrefHelper
 import com.codemybrainsout.imageviewer.view.base.BaseActivity
 import com.codemybrainsout.imageviewer.view.detail.DetailActivity
 import com.codemybrainsout.imageviewer.view.home.MultiViewAdapter
-import com.codemybrainsout.imageviewer.viewmodel.SearchEvent
+import com.codemybrainsout.imageviewer.viewmodel.SearchEffect
+import com.codemybrainsout.imageviewer.viewmodel.SearchIntent
 import com.codemybrainsout.imageviewer.viewmodel.SearchViewModel
 import com.mancj.materialsearchbar.MaterialSearchBar
 
@@ -40,8 +41,6 @@ class SearchActivity : BaseActivity(), MaterialSearchBar.OnSearchActionListener,
 
     private val searchViewModel: SearchViewModel by viewModels()
 
-    private val limit = 20
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         binding = ActivitySearchBinding.inflate(layoutInflater)
@@ -54,7 +53,7 @@ class SearchActivity : BaseActivity(), MaterialSearchBar.OnSearchActionListener,
         binding.activitySearchRV.adapter = multiViewAdapter
         binding.activitySearchRV.addOnScrollListener(object : EndlessRecyclerViewScrollListener(binding.activitySearchRV.layoutManager as StaggeredGridLayoutManager) {
             override fun onLoadMore(page: Int, totalItemsCount: Int, view: RecyclerView) {
-                searchViewModel.searchMorePhotos(limit)
+                searchViewModel.onIntent(SearchIntent.LoadMorePhotos)
             }
         })
 
@@ -70,22 +69,20 @@ class SearchActivity : BaseActivity(), MaterialSearchBar.OnSearchActionListener,
     }
 
     private fun observeViewModel() {
-        searchViewModel.loading.collectWhenStarted { loading ->
-            if (loading) showLoading() else hideLoading()
-        }
-        searchViewModel.photos.collectWhenStarted { photos ->
-            if (photos.isNotEmpty()) {
+        searchViewModel.state.collectWhenStarted { state ->
+            if (state.loading) showLoading() else hideLoading()
+            if (state.photos.isNotEmpty()) {
                 binding.activitySearchSwipeRefreshLayout.isEnabled = true
             }
-            multiViewAdapter.submitList(photos)
+            multiViewAdapter.submitList(state.photos)
         }
-        searchViewModel.error.collectWhenStarted { error ->
-            showErrorSnackbar(binding.parent, error)
-        }
-        searchViewModel.events.collectWhenStarted { event ->
-            when (event) {
-                is SearchEvent.OpenPhoto ->
-                    startActivity(DetailActivity.getDetailActivityIntent(this, event.photo))
+        searchViewModel.effects.collectWhenStarted { effect ->
+            when (effect) {
+                is SearchEffect.OpenPhoto ->
+                    startActivity(DetailActivity.getDetailActivityIntent(this, effect.photo))
+
+                is SearchEffect.ShowError ->
+                    showErrorSnackbar(binding.parent, effect.message)
             }
         }
     }
@@ -120,7 +117,7 @@ class SearchActivity : BaseActivity(), MaterialSearchBar.OnSearchActionListener,
     }
 
     override fun onSearchConfirmed(text: CharSequence) {
-        searchViewModel.searchPhotos(text.toString(), limit)
+        searchViewModel.onIntent(SearchIntent.SearchPhotos(text.toString()))
     }
 
     override fun onButtonClicked(buttonCode: Int) {
@@ -130,14 +127,14 @@ class SearchActivity : BaseActivity(), MaterialSearchBar.OnSearchActionListener,
     }
 
     override fun onItemClick(baseModel: BaseModel) {
-        searchViewModel.openPhoto(baseModel as Photo)
+        searchViewModel.onIntent(SearchIntent.OpenPhoto(baseModel as Photo))
     }
 
     override fun onUserClick(user: User) {
     }
 
     override fun onRefresh() {
-        searchViewModel.refresh(limit)
+        searchViewModel.onIntent(SearchIntent.Refresh)
     }
 
     companion object {
