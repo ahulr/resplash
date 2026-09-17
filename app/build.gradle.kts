@@ -66,13 +66,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.7.1")
     implementation("androidx.core:core-ktx:1.17.0")
     implementation("androidx.annotation:annotation:1.9.1")
-    implementation("androidx.fragment:fragment-ktx:1.8.9")
-    implementation("androidx.recyclerview:recyclerview:1.4.0")
-    implementation("androidx.cardview:cardview:1.0.0")
-    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
-    implementation("androidx.coordinatorlayout:coordinatorlayout:1.3.0")
     implementation("androidx.localbroadcastmanager:localbroadcastmanager:1.1.0")
-    implementation("com.google.android.material:material:1.13.0")
 
     // Architecture
     implementation("androidx.activity:activity-ktx:1.11.0")
@@ -103,8 +97,6 @@ dependencies {
 
     // UI / images
     implementation("com.github.bumptech.glide:glide:4.16.0")
-    implementation("it.sephiroth.android.library.imagezoom:imagezoom:2.3.0")
-    implementation("com.github.mancj:MaterialSearchBar:0.8.5")
     implementation("io.github.inflationx:calligraphy3:3.1.1")
     implementation("io.github.inflationx:viewpump:2.0.3")
 
@@ -116,9 +108,6 @@ dependencies {
     // DI / logging (Hilt on top of Dagger, processed by KSP)
     implementation("com.google.dagger:hilt-android:2.56.2")
     implementation("com.jakewharton.timber:timber:5.0.1")
-
-    // Permissions
-    implementation("pub.devrel:easypermissions:3.0.0")
 
     // Tests
     testImplementation("junit:junit:4.13.2")

@@ -27,26 +27,6 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <activity android:name=".view.home.HomeActivity" />
-        <activity
-            android:name=".view.detail.DetailActivity"
-            android:screenOrientation="portrait" />
-        <activity
-            android:name=".view.user.UserActivity"
-            android:screenOrientation="portrait" />
-        <activity
-            android:name=".view.collection.CollectionActivity"
-            android:screenOrientation="portrait" />
-        <activity
-            android:name=".view.photo.PhotoActivity"
-            android:screenOrientation="portrait" />
-        <activity
-            android:name=".view.search.SearchActivity"
-            android:screenOrientation="portrait"
-            android:theme="@style/SearchTheme" />
-        <activity
-            android:name=".view.single.SingleCollectionActivity"
-            android:screenOrientation="portrait" />
 
         <!-- Declare the services -->
         <service
