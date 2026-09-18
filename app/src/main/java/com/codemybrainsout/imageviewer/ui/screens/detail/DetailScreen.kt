@@ -14,7 +14,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -230,7 +229,8 @@ private fun DetailContent(
         DetailBottomBar(
             photo = photo,
             onUserClick = onUserClick,
-            onInfoClick = onInfoClick
+            onInfoClick = onInfoClick,
+            modifier = Modifier.align(Alignment.BottomCenter)
         )
         if (loading) {
             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -279,7 +279,8 @@ private fun DetailTopBar(
                 contentDescription = null,
                 modifier = Modifier
                     .padding(start = 10.dp, end = 10.dp)
-                    .size(20.dp)
+                    .size(20.dp),
+                tint = ColorWhite,
             )
         }
         Row(
@@ -291,7 +292,8 @@ private fun DetailTopBar(
                 contentDescription = null,
                 modifier = Modifier
                     .padding(horizontal = 10.dp)
-                    .size(20.dp)
+                    .size(20.dp),
+                tint = ColorWhite,
             )
         }
     }
@@ -301,10 +303,11 @@ private fun DetailTopBar(
 private fun DetailBottomBar(
     photo: Photo?,
     onUserClick: (User) -> Unit,
-    onInfoClick: (Photo) -> Unit
+    onInfoClick: (Photo) -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Row(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .background(TransparentBlack),
         verticalAlignment = Alignment.CenterVertically
@@ -314,7 +317,6 @@ private fun DetailBottomBar(
                 .weight(1f)
                 .clickable { photo?.user?.let(onUserClick) }
                 .padding(10.dp),
-            horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Box(modifier = Modifier.size(40.dp).clip(CircleShape)) {
