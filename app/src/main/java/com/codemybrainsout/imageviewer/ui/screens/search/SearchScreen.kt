@@ -190,7 +190,7 @@ private fun SearchContent(
                 onSuggestionClick = onSuggestionClick,
                 modifier = Modifier
                     .align(Alignment.TopCenter)
-                    .padding(top = 66.dp, start = 16.dp, end = 16.dp)
+                    .padding(top = 74.dp, start = 16.dp, end = 16.dp)
             )
         }
         ResplashSnackbarHost(
